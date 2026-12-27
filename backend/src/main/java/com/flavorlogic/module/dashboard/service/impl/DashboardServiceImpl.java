@@ -40,6 +40,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public Map<String, Object> overview(Long userId, boolean admin) {
         Map<String, Object> data = new LinkedHashMap<>();
+        data.put("workflow", new com.flavorlogic.module.analysis.service.IterationService().summary(userId));
+        data.put("foodCount", com.flavorlogic.module.reference.FoodCatalog.size());
         data.put("recipeCount", recipeService.countByUser(userId));
         data.put("taskCount", analysisService.countByUser(userId));
         data.put("completedCount", analysisService.countCompletedByUser(userId));

@@ -4,7 +4,7 @@
    数据来源：GET /api/analysis/history、DELETE /api/analysis/{id}
    类型与状态文案统一复用 FL.goalText 与 FL.TASK_STATUS，避免各处硬编码。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 列表查询条件（关键字、类型、状态、分页） */
@@ -130,7 +130,7 @@
 
     var html = '<div class="table-wrap"><table><thead><tr>' +
       '<th>任务 / 基准配方</th><th>分析类型</th><th>状态</th><th>结果摘要</th>' +
-      '<th>置信度</th><th>创建时间</th><th>操作</th>' +
+      '<th>参考分</th><th>创建时间</th><th>操作</th>' +
       '</tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>';
     html += FL.pager(data, 'goPage');
     $('#historyBody').html(html);
@@ -209,7 +209,7 @@
     return clip(item.summary, 42);
   }
 
-  /** 置信度：无结果数据时显示 — */
+  /** 参考分：无结果数据时显示 — */
   function confidenceOf(item) {
     var value = item.confidence;
     if (value === null || value === undefined || value === '') { return '—'; }
@@ -223,4 +223,4 @@
     if (!value) { return ''; }
     return value.length > max ? value.substring(0, max) + '…' : value;
   }
-}(window.jQuery, window.FL));
+});

@@ -7,7 +7,7 @@
    说明：页面不展示任何密码字段（后端也不返回密码哈希）；
         禁用账号与调整角色属于敏感操作，均需二次确认。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 列表查询条件（翻页时复用） */
@@ -168,7 +168,7 @@
 
   /* ---------------- 行内操作 ---------------- */
 
-  $(document).on('click', '#pageBody [data-action]', function () {
+  $(document).on('click.flPage', '#pageBody [data-action]', function () {
     var $btn = $(this);
     var name = $btn.attr('data-name') || '该用户';
     var id = $btn.attr('data-id');
@@ -235,4 +235,4 @@
     query.page = page > 0 ? page : 1;
     load();
   };
-}(window.jQuery, window.FL));
+});

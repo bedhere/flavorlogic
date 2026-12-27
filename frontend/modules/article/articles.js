@@ -5,7 +5,7 @@
         GET /api/articles?categoryId=&keyword=&page=&pageSize=
    三态：加载中（FL.loading）、空结果（FL.empty）、失败（FL.empty + 重试）
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 每页文章数：与三列卡片网格对齐（3 × 3） */
@@ -131,7 +131,7 @@
     var cards = list.map(function (article, index) {
       return '<article class="article" role="link" tabindex="0" data-id="' + FL.escape(article.id) + '"' +
         ' style="cursor:pointer" aria-label="阅读文章：' + FL.escape(article.title) + '">' +
-        '<div class="article-media" style="background-image:url(\'' + COVERS[index % COVERS.length] + '\')"></div>' +
+        '<div class="article-media" style="background-image:url(\'' + FL.assetUrl(COVERS[index % COVERS.length]) + '\')"></div>' +
         '<div class="article-body">' +
         '<span class="tag">' + FL.escape(article.categoryName || '未分类') + '</span>' +
         '<h3>' + FL.escape(article.title) + '</h3>' +
@@ -165,4 +165,4 @@
     window.scrollTo(0, 0);
     load();
   };
-}(window.jQuery, window.FL));
+});

@@ -1,17 +1,17 @@
 /* ============================================================
    研发工作台：汇总配方、分析任务、知识推荐与（管理员）平台统计
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   FL.start({}, function (user) {
     FL.layout({
       active: 'dashboard',
       title: '研发工作台',
-      subtitle: '汇总你的配方、分析任务与研发知识，从这里开始一次配方推演',
+      subtitle: '跟进试产、比较配方，记录每一批的调整依据。',
       crumb: '研发工作区 / <strong>工作台</strong>',
       actions: '<a class="secondary-btn" href="' + FL.ctx + '/modules/analysis/analysis-history.html">分析历史</a>' +
-        '<a class="primary-btn" href="' + FL.ctx + '/modules/analysis/analysis-run.html">发起风味分析</a>',
+        '<a class="primary-btn" href="' + FL.ctx + '/modules/recipe/recipe-edit.html">＋ 新建配方</a>',
       content: FL.loading('正在加载工作台数据…')
     });
     load();
@@ -24,56 +24,48 @@
   }
 
   function render(data) {
-    var html = '';
-    html += statCards(data);
-    html += '<div class="app-grid" style="margin-top:18px">';
-    html += '<div style="display:grid;gap:18px">' + recentTasks(data) + recentRecipes(data) + '</div>';
-    html += '<div style="display:grid;gap:18px">' + quickActions() + latestArticles(data) + '</div>';
-    html += '</div>';
-    if (data.isAdmin && data.platform) {
-      html += '<div class="app-grid" style="margin-top:18px">' + platformPanel(data.platform) + operationLogs(data.operationLogs) + '</div>';
+    var s=data.workflow || {}, pending=(s.untried||0)+(s.undecided||0);
+    var progress=[['待试产',s.untried],['待决策',s.undecided],['已转下一版',s.iterated],['其中已采纳',s.adopted]];
+    var html='<div class="work-grid"><div class="work-main">';
+    if (!data.recipeCount) {
+      html+='<section class="first-recipe"><div><span>第一次使用</span><h2>从一杯柠檬饮开始</h2>'+
+        '<p>拖动糖量，看成本和甜度一起变化。确认后可以把这份示例存进自己的配方库。</p>'+
+        '<a class="primary-btn" href="../public/guide.html">跟着做一次 →</a></div></section>';
+    } else {
+      html+='<section class="work-progress"><div class="work-strip"><h2>研发进度</h2><span>'+FL.escape(data.recipeCount)+' 份配方 · '+FL.escape(s.completed||0)+' 次完成分析</span></div>'+
+        '<div class="work-counts">'+progress.map(function (entry) {
+          return '<div><small>'+entry[0]+'</small><strong>'+FL.escape(entry[1]||0)+'</strong></div>';
+        }).join('')+'</div></section>';
     }
-    html += '<div class="notice" style="margin-top:18px">本平台的风味数值为课设演示用相对评分，分析结果用于打样前的方向性参考，' +
-      '不等同于实验室检测或感官评价结论；最终配方仍需试产与食品安全审核。</div>';
+    if (pending || data.recipeCount) html+=queuePanel(s,pending);
+    if (data.recipeCount) html+=recentRecipes(data);
+    html+='</div><div class="work-side"><div id="dashAssistant"></div>'+
+      panel('食品数据','<a href="../reference/reference.html" class="link-btn">进入数据中心 →</a>',
+        '<div class="work-catalog"><b>'+Number(data.foodCount||0).toLocaleString('zh-CN')+' 条</b><span>USDA 食品参考</span></div>'+
+        '<form id="dashSearch" action="../reference/reference.html" class="rd-search">'+
+        '<input type="search" name="q" aria-label="查找食品数据" placeholder="示例：柠檬汁" maxlength="100" required />'+
+        '<button class="secondary-btn">查询</button></form>'+
+        '<a href="../reference/reference.html#links" class="link-btn">查看原料匹配</a>')+
+      ((data.latestArticles||[]).length ? latestArticles(data) : '')+'</div></div>';
+    if (data.isAdmin && data.platform) {
+      html+='<details class="rd-detail work-admin"><summary>团队与管理记录</summary>'+
+        '<div class="app-grid">'+platformPanel(data.platform)+operationLogs(data.operationLogs)+'</div></details>';
+    }
+    html+='<p class="rd-footnote">风味属性含预设值，营养按原料净重估算。请结合实际来料和试产验证。</p>';
     $('#pageBody').html(html);
+    FL.assistant.mount('#dashAssistant',{compact:true,narrow:true});
   }
 
-  function statCards(data) {
-    return '<div class="stat-row">' +
-      card('我的配方', data.recipeCount, '可继续编辑并发起分析') +
-      card('分析任务', data.taskCount, '累计创建的风味分析任务') +
-      card('已完成分析', data.completedCount, '可直接回看结果与建议') +
-      card('最近分析', data.lastAnalysisAt ? FL.fmtDate(data.lastAnalysisAt) : '暂无', '最近一次分析完成时间', true) +
-      '</div>';
-  }
-
-  function card(label, value, hint, small) {
-    return '<div class="stat-card' + (small ? '' : ' accent') + '">' +
-      '<span class="label">' + FL.escape(label) + '</span>' +
-      '<span class="value"' + (small ? ' style="font-size:17px;margin:14px 0 8px"' : '') + '>' + FL.escape(value === null || value === undefined ? 0 : value) + '</span>' +
-      '<span class="delta">' + FL.escape(hint) + '</span>' +
-      '</div>';
-  }
-
-  function recentTasks(data) {
-    var rows = (data.recentTasks || []).map(function (task) {
-      var status = FL.TASK_STATUS[task.status] || { text: task.status, cls: 'muted' };
-      return '<tr>' +
-        '<td><strong>' + FL.escape(task.taskName) + '</strong><br /><span style="color:var(--muted)">' +
-        FL.escape(task.recipeName || '—') + '</span></td>' +
-        '<td>' + FL.escape(FL.goalText(task.goalType)) + '</td>' +
-        '<td>' + FL.statusTag(status.text, status.cls) + '</td>' +
-        '<td>' + FL.escape(FL.fmtDate(task.createdAt)) + '</td>' +
-        '<td class="row-actions">' +
-        (task.status === 'COMPLETED'
-          ? '<a class="link-btn" href="' + FL.ctx + '/modules/analysis/analysis-result.html?taskId=' + task.id + '">查看结果</a>'
-          : '<span style="color:var(--muted)">—</span>') +
-        '</td></tr>';
+  function queuePanel(s,pending) {
+    var list=(s.queue||[]).map(function (t) {
+      var untried=t.trialResult==='NOT_TRIED';
+      var status={PASSED:'通过，待采纳',PARTIAL:'部分达成',FAILED:'未通过，待调整',NOT_TRIED:'待试产'}[t.trialResult]||'待处理';
+      return '<a class="queue-line" href="../analysis/analysis-result.html?taskId='+encodeURIComponent(t.id)+(untried?'':'#feedbackPanel')+'">'+
+        '<div><strong>'+FL.escape(t.taskName)+'</strong><span>#'+FL.escape(t.id)+' · '+FL.escape(FL.goalText(t.goalType))+' · '+FL.escape(FL.fmtDate(t.date))+'</span></div>'+
+        '<span class="queue-state">'+status+'</span><b>→</b></a>';
     }).join('');
-    var body = rows
-      ? '<div class="table-wrap"><table><thead><tr><th>任务 / 基准配方</th><th>分析类型</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : FL.empty('还没有分析任务', '从「新建配方与分析」开始你的第一次风味推演。');
-    return panel('最近分析任务', '<a class="link-btn" href="' + FL.ctx + '/modules/analysis/analysis-history.html">全部记录 →</a>', body, true);
+    return panel('待处理 · '+pending,'<a href="../analysis/analysis-history.html" class="link-btn">全部分析 →</a>',
+      list || '<div class="panel-body"><p class="rd-muted">当前没有待跟进的试产记录。</p><a class="link-btn" href="../analysis/analysis-run.html">选择配方，发起对比 →</a></div>',true);
   }
 
   function recentRecipes(data) {
@@ -91,23 +83,7 @@
     var body = rows
       ? '<div class="table-wrap"><table><thead><tr><th>配方名称</th><th>配料</th><th>最近修改</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : FL.empty('还没有配方', '先录入一份基准配方，系统才能计算风味偏移。');
-    return panel('我的配方', '<a class="link-btn" href="' + FL.ctx + '/modules/recipe/recipes.html">配方库 →</a>', body, true);
-  }
-
-  function quickActions() {
-    var items = [
-      { href: '/modules/recipe/recipe-edit.html', title: '新建配方', desc: '录入或编辑基准配方的配料明细与工艺参数', icon: '＋' },
-      { href: '/modules/analysis/analysis-run.html', title: '发起风味分析', desc: '导入一份配方作为基准，调整目标方案并推演风味变化', icon: '◑' },
-      { href: '/modules/recipe/recipes.html', title: '配方库', desc: '搜索、编辑、复制已有配方', icon: '☰' },
-      { href: '/modules/analysis/analysis-history.html', title: '分析历史', desc: '按类型与状态回看历史推演结果', icon: '◔' },
-      { href: '/modules/article/articles.html', title: '研发知识库', desc: '风味科学、原料知识与健康化改造文章', icon: '❖' }
-    ];
-    var html = items.map(function (item) {
-      return '<a class="side-link" href="' + FL.ctx + item.href + '" style="flex-direction:column;align-items:flex-start;gap:4px;padding:12px;min-height:auto">' +
-        '<strong>' + item.icon + ' ' + FL.escape(item.title) + '</strong>' +
-        '<span style="color:var(--muted);font-size:11.5px">' + FL.escape(item.desc) + '</span></a>';
-    }).join('');
-    return panel('快捷入口', '', '<div class="side-nav" style="gap:8px">' + html + '</div>');
+    return panel('最近配方', '<a class="link-btn" href="' + FL.ctx + '/modules/recipe/recipes.html">配方库 →</a>', body, true);
   }
 
   function latestArticles(data) {
@@ -156,4 +132,4 @@
       (flush ? body : '<div class="panel-body">' + body + '</div>') +
       '</section>';
   }
-}(window.jQuery, window.FL));
+});

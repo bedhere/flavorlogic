@@ -1,0 +1,27 @@
+[Unit]
+Description=FlavorLogic web application
+After=network.target flavorlogic-db.service
+Wants=flavorlogic-db.service flavorlogic-model.service
+
+[Service]
+User=flapp
+Group=flapp
+WorkingDirectory=/opt/flavorlogic/tomcat
+EnvironmentFile=/etc/flavorlogic/app.env
+Environment=CATALINA_HOME=/opt/flavorlogic/tools/tomcat
+Environment=CATALINA_BASE=/opt/flavorlogic/tomcat
+Environment="CATALINA_OPTS=-Xms64m -Xmx288m -XX:MaxMetaspaceSize=160m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true"
+ExecStart=/bin/bash /opt/flavorlogic/tools/tomcat/bin/catalina.sh run
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+MemoryMax=650M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/flavorlogic/tomcat/temp /opt/flavorlogic/tomcat/logs /opt/flavorlogic/tomcat/work
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -29,10 +29,33 @@ public class AuthServlet extends BaseServlet {
 
     private static final long serialVersionUID = 1L;
 
+    private final Map<String,java.util.Deque<Long>> attempts = new LinkedHashMap<>();
+
+    private String inviteCode() {
+        return java.util.Objects.toString(System.getenv("FLAVORLOGIC_INVITE"), "").trim();
+    }
+
+    private void guardLogin(String name) {
+        synchronized (attempts) {
+            long now = System.currentTimeMillis();
+            if (attempts.size() >= 2048) {
+                attempts.values().removeIf(queue -> queue.isEmpty() || queue.peekLast() < now - 60_000);
+                if (attempts.size() >= 2048 && !attempts.containsKey(name)) {
+                    throw new BizException(429, "登录请求繁忙，请一分钟后重试");
+                }
+            }
+            java.util.Deque<Long> queue = attempts.computeIfAbsent(name, key -> new java.util.ArrayDeque<>());
+            while (!queue.isEmpty() && queue.peek() < now - 60_000) queue.remove();
+            if (queue.size() >= 8) throw new BizException(429, "登录尝试过多，请一分钟后重试");
+            queue.add(now);
+        }
+    }
+
     /** 注册表单 */
     public static class RegisterForm {
         private String username;
         private String nickname;
+        private String inviteCode;
         private String password;
         private String confirmPassword;
 
@@ -74,6 +97,10 @@ public class AuthServlet extends BaseServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) {
         String action = pathSegment(request, 0);
+        if ("options".equals(action)) {
+            handle(request,response,() -> Map.of("inviteRequired",!inviteCode().isBlank()));
+            return;
+        }
         if ("me".equals(action)) {
             handle(request, response, () -> {
                 User user = currentUser(request);
@@ -99,6 +126,10 @@ public class AuthServlet extends BaseServlet {
             case "register":
                 handle(request, response, () -> {
                     RegisterForm form = readBody(request, RegisterForm.class);
+                    String invite = inviteCode();
+                    if (!invite.isBlank() && !invite.equals(form.inviteCode)) {
+                        throw BizException.badRequest("请输入企业管理员提供的有效邀请码");
+                    }
                     User user = Services.user().register(form.getUsername(), form.getNickname(),
                             form.getPassword(), form.getConfirmPassword());
                     // 注册只创建账号，不建立会话：用户需要回到登录页手动登录
@@ -108,7 +139,10 @@ public class AuthServlet extends BaseServlet {
             case "login":
                 handle(request, response, () -> {
                     LoginForm form = readBody(request, LoginForm.class);
+                    String key = com.flavorlogic.common.util.ValidationUtil.requireUsername(form.getUsername()).toLowerCase(java.util.Locale.ROOT);
+                    guardLogin(key);
                     User user = Services.user().login(form.getUsername(), form.getPassword());
+                    synchronized (attempts) { attempts.remove(key); }
                     SessionUtil.login(request, user);
                     Services.user().recordLogin(user.getId());
                     return buildUserView(user);
@@ -126,6 +160,7 @@ public class AuthServlet extends BaseServlet {
                     PasswordForm form = readBody(request, PasswordForm.class);
                     Services.user().changePassword(userId, form.getOldPassword(),
                             form.getNewPassword(), form.getConfirmPassword());
+                    SessionUtil.login(request, Services.user().findById(userId));
                     return null;
                 });
                 break;

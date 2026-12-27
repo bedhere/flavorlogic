@@ -9,7 +9,9 @@ import com.flavorlogic.module.knowledge.model.SourceDocument;
 import com.flavorlogic.module.knowledge.model.SourceSite;
 import com.flavorlogic.common.service.BaseService;
 import com.flavorlogic.module.knowledge.service.CrawlJobService;
-import com.flavorlogic.common.service.Services;
+import com.flavorlogic.common.persistence.JdbcHelper;
+import com.flavorlogic.module.reference.UsdaImporter;
+import com.flavorlogic.module.knowledge.dao.impl.SourceDocumentDaoImpl;
 import com.flavorlogic.common.util.BizException;
 import com.flavorlogic.common.util.DateTimeUtil;
 import com.flavorlogic.common.util.PublicDocumentFetcher;
@@ -68,6 +70,10 @@ public class CrawlJobServiceImpl extends BaseService implements CrawlJobService 
             } catch (IOException e) {
                 throw BizException.badRequest(e.getMessage());
             }
+            if (target.length()>500 || !target.startsWith("https://") || target.matches("(?i).*[?&](api[_-]?key|token|password|secret)=.*")) {
+                throw BizException.badRequest("请提供不含密钥、最多 500 字符的公开 HTTPS 地址");
+            }
+            if (UsdaImporter.ORIGIN.equals(site.getBaseUrl())) UsdaImporter.validate(target);
             CrawlJob job = new CrawlJob();
             job.setSiteId(siteId);
             job.setSeedUrl(target);
@@ -89,16 +95,23 @@ public class CrawlJobServiceImpl extends BaseService implements CrawlJobService 
         if (!CrawlJob.PENDING.equals(job.getStatus())) {
             throw BizException.conflict("只有 PENDING 状态的任务可以执行");
         }
-        SourceSite site = read(conn -> siteDao.findById(conn, job.getSiteId()));
-        if (site == null) {
-            throw BizException.notFound("来源站点不存在");
-        }
-        ensureRunnable(site);
-        String startedAt = DateTimeUtil.now();
-        int marked = write(conn -> jobDao.markRunning(conn, id, startedAt));
-        if (marked != 1) {
-            throw BizException.conflict("采集任务状态已改变，请刷新后重试");
-        }
+        SourceSite site = write(conn -> {
+            JdbcHelper.queryOne(conn,"SELECT id FROM source_site WHERE id=? FOR UPDATE",r->r.getLong(1),job.getSiteId());
+            SourceSite current = siteDao.findById(conn, job.getSiteId());
+            if (current == null) throw BizException.notFound("来源站点不存在");
+            ensureRunnable(current);
+            JdbcHelper.update(conn,"UPDATE crawl_job SET status='FAILED',finished_at=NOW(),error_message='任务超时中断' "
+                    +"WHERE site_id=? AND status='RUNNING' AND started_at<NOW()-INTERVAL 15 MINUTE",job.getSiteId());
+            if (JdbcHelper.queryLong(conn,"SELECT COUNT(*) FROM crawl_job WHERE site_id=? AND "
+                    +"(status='RUNNING' OR TIMESTAMPDIFF(MICROSECOND,started_at,NOW(3))<?)",
+                    job.getSiteId(),(current.getRequestIntervalMs()+1000L)*1000)>0) {
+                throw BizException.conflict("该来源正在采集或未达到请求间隔，请稍后执行这条待处理任务");
+            }
+            if (jobDao.markRunning(conn, id, DateTimeUtil.now()) != 1) {
+                throw BizException.conflict("采集任务状态已改变，请刷新后重试");
+            }
+            return current;
+        });
 
         try {
             PublicUrlGuard.requirePublicHttpUrl(job.getSeedUrl());
@@ -106,22 +119,37 @@ public class CrawlJobServiceImpl extends BaseService implements CrawlJobService 
                 PublicUrlGuard.requirePublicHttpUrl(site.getRobotsUrl());
             }
             RobotsPolicy.ensureAllowed(site, job.getSeedUrl());
-            PublicDocumentFetcher.FetchedDocument fetched = PublicDocumentFetcher.fetch(job.getSeedUrl());
-            SourceDocument document = new SourceDocument();
+            SourceDocument document;
+            if (UsdaImporter.ORIGIN.equals(site.getBaseUrl())) {
+                document = UsdaImporter.fetch(job.getSeedUrl());
+            } else {
+                PublicDocumentFetcher.FetchedDocument fetched = PublicDocumentFetcher.fetch(job.getSeedUrl());
+                document = new SourceDocument();
+                document.setUrl(job.getSeedUrl());
+                document.setTitle(TextUtil.truncate(fetched.getTitle(),300));
+                document.setSummary(TextUtil.truncate(fetched.getSummary(),1000));
+                document.setContentText(fetched.getContent());
+            }
             document.setSiteId(site.getId());
             document.setCrawlJobId(id);
-            document.setUrl(job.getSeedUrl());
-            document.setTitle(fetched.getTitle());
-            document.setSummary(fetched.getSummary());
-            document.setContentText(fetched.getContent());
             document.setSourceType(site.getSourceType());
             document.setLicenseType(site.getLicenseType());
             document.setEvidenceLevel("UNVERIFIED");
             document.setFetchedAt(DateTimeUtil.now());
-            Services.sourceDocument().importDraft(operatorId, document);
-            finish(id, CrawlJob.COMPLETED, 1, 1, 0, null);
+            document.setContentText(ValidationUtil.requireText(document.getContentText(),"采集正文",200000));
+            document.setTitle(ValidationUtil.requireText(document.getTitle(),"来源标题",300));
+            document.setReviewStatus(SourceDocument.REVIEW_PENDING);
+            document.setContentHash(TextUtil.sha256Hex(document.getTitle()+"\n"+document.getContentText()));
+            writeVoid(conn -> {
+                SourceDocumentDaoImpl docs = new SourceDocumentDaoImpl();
+                SourceDocument existing = docs.findByUrl(conn,document.getUrl());
+                if (existing==null) existing=docs.findByHash(conn,document.getContentHash());
+                if (existing!=null) throw BizException.conflict("资料已存在，文档 #"+existing.getId()+"，无需重复采集");
+                docs.insert(conn,document);
+                jobDao.finish(conn,id,CrawlJob.COMPLETED,DateTimeUtil.now(),1,1,0,null);
+            });
         } catch (Exception e) {
-            String message = TextUtil.truncate(e.getMessage(), 500);
+            String message = (e instanceof BizException || e instanceof IOException) ? TextUtil.truncate(e.getMessage(), 500) : "采集内容无法解析，请核对来源格式";
             finish(id, CrawlJob.FAILED, 1, 0, 1, TextUtil.defaultIfBlank(message, "采集失败"));
         }
         return detail(id);

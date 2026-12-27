@@ -4,13 +4,16 @@
    校验规则（与后端 ValidationUtil 保持一致）：
      · 用户名：中文 / 字母 / 数字 / 下划线，2-20 位（支持汉字姓名）
      · 昵称  ：必填，不超过 50 字
-     · 密码  ：6-20 位，两次输入必须一致
+     · 密码  ：10-72 位，两次输入必须一致
    交互：字段填写后隐藏必填红星；提交时一次性标出所有不合格字段。
    ============================================================ */
 (function ($, FL) {
   'use strict';
 
   FL.initTheme();
+  FL.authApi.options().then(function (info) {
+    $('#inviteGroup').prop('hidden', !info.inviteRequired);
+  }).catch(function () { $('#inviteGroup').prop('hidden', false); });
 
   /** 允许中文、字母、数字与下划线 */
   var USERNAME_PATTERN = /^[\u4e00-\u9fa5A-Za-z0-9_]{2,20}$/;
@@ -22,8 +25,8 @@
     },
     { name: '#nickname', label: '昵称', required: true, max: 50 },
     {
-      name: '#password', label: '密码', required: true, min: 6, max: 20,
-      message: '密码长度必须在 6-20 位之间'
+      name: '#password', label: '密码', required: true, min: 10, max: 72,
+      message: '密码长度必须在 10-72 位之间'
     },
     {
       name: '#confirmPassword', label: '确认密码', required: true,
@@ -54,6 +57,7 @@
     var username = $.trim($('#username').val());
     FL.authApi.createAuthRegister('', {
       username: username,
+      inviteCode: $.trim($('#inviteCode').val()),
       nickname: $.trim($('#nickname').val()),
       password: $('#password').val(),
       confirmPassword: $('#confirmPassword').val()
@@ -64,7 +68,10 @@
     })['catch'](function (err) {
       $btn.prop('disabled', false).text('注册账号');
       var message = err.message || '注册失败';
-      if (message.indexOf('用户名') >= 0) {
+      if (message.indexOf('邀请码') >= 0) {
+        $('#inviteGroup').prop('hidden', false);
+        FL.setFieldError('#inviteCode', message);
+      } else if (message.indexOf('用户名') >= 0) {
         FL.setFieldError('#username', message);
       } else if (message.indexOf('密码') >= 0) {
         FL.setFieldError('#password', message);

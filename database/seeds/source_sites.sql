@@ -1,6 +1,6 @@
 -- 食之有理：首批外部数据源候选登记
 --
--- 说明：这些记录默认 crawl_allowed=0，不会自动访问网络。
+-- 说明：仅开通 USDA 官方单条查询通道，不自动访问网络。
 -- 启用前必须由管理员确认当前服务条款、许可、robots 和字段映射。
 -- 本文件只负责登记来源，不导入任何外部数据。
 
@@ -8,6 +8,10 @@ INSERT INTO source_site
     (site_name, base_url, robots_url, terms_url, license_type, source_type,
      crawl_allowed, request_interval_ms, status, notes)
 VALUES
+    ('USDA 食品成分 API',
+     'https://api.nal.usda.gov/', NULL, 'https://fdc.nal.usda.gov/api-guide/',
+     'USDA Agricultural Research Service, FoodData Central · CC0 1.0', 'API', 1, 4000, 1,
+     '仅允许 SR Legacy 单个 FDC 编号，采集后进入待审，不自动覆盖食材。'),
     ('USDA FoodData Central',
      'https://fdc.nal.usda.gov/',
      'https://fdc.nal.usda.gov/robots.txt',

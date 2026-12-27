@@ -46,13 +46,17 @@
         settings.contentType = 'application/json; charset=UTF-8';
         settings.data = JSON.stringify(body);
       }
-      $.ajax(settings).done(function (res) {
+      var req = $.ajax(settings);
+      var active = FL.workspace && FL.workspace.track(method, path, req);
+      req.done(function (res) {
+        if (active && !active()) return;
         if (res && res.code === 0) {
           resolve(res.data);
         } else {
           reject(FL.error((res && res.message) || '请求失败', res && res.code));
         }
       }).fail(function (xhr) {
+        if (active && !active()) return;
         var message = '网络异常，请稍后重试';
         try {
           var parsed = JSON.parse(xhr.responseText);

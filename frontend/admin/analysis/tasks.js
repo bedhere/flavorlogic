@@ -5,7 +5,7 @@
          → {page:{list,total,page,pageSize,totalPages}, totalAll}
    说明：管理端任务接口为只读，管理员只能查看结果，不能修改。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 列表查询条件（翻页时复用） */
@@ -15,7 +15,7 @@
     FL.layout({
       active: 'admin-tasks',
       title: '分析任务',
-      subtitle: '查看全平台的风味分析任务与置信度，用于了解规则引擎的实际使用情况',
+      subtitle: '查看全平台的风味分析任务与参考分，用于了解规则引擎的实际使用情况',
       crumb: '管理后台 / <strong>分析任务</strong>',
       adminPage: true,
       content: renderShell()
@@ -147,7 +147,7 @@
     var body = rows
       ? '<div class="table-wrap"><table><thead><tr>' +
         '<th>任务名</th><th>创建用户</th><th>基准配方</th><th>分析类型</th><th>目标区域</th>' +
-        '<th>状态</th><th>置信度</th><th>创建时间</th><th>完成时间</th><th>操作</th>' +
+        '<th>状态</th><th>参考分</th><th>创建时间</th><th>完成时间</th><th>操作</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table></div>' + FL.pager(page, 'goPage')
       : FL.empty('没有匹配的分析任务', '换个关键字或清空筛选条件再试。');
 
@@ -183,7 +183,7 @@
       '</td></tr>';
   }
 
-  /** 置信度统一按两位小数展示，无结果时显示占位符 */
+  /** 参考分统一按两位小数展示，无结果时显示占位符 */
   function confidence(value) {
     if (value === null || value === undefined || value === '') { return '—'; }
     return FL.fmtNumber(value, 2);
@@ -194,4 +194,4 @@
     query.page = page > 0 ? page : 1;
     load();
   };
-}(window.jQuery, window.FL));
+});

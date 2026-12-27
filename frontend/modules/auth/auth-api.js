@@ -4,6 +4,7 @@
 (function (FL) {
   'use strict';
   FL.authApi = {
+    options: function () { return FL.get('/api/auth/options'); },
     /** GET /api/auth/me */
     getAuthMe: function (suffix, options) { return FL.get('/api/auth/me' + (suffix || ""), options); },
     /** POST /api/auth/login */

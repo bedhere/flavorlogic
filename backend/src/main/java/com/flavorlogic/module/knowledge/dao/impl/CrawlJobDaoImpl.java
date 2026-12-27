@@ -17,7 +17,7 @@ public class CrawlJobDaoImpl implements CrawlJobDao {
     private static final String COLUMNS =
             "j.id, j.site_id, s.site_name, j.seed_url, j.status, j.started_at, j.finished_at, "
                     + "j.fetched_count, j.success_count, j.failed_count, j.error_message, j.created_by, "
-                    + "j.created_at, j.updated_at";
+                    + "j.created_at, j.updated_at, (SELECT MIN(d.id) FROM source_document d WHERE d.crawl_job_id=j.id) AS document_id";
     private static final String FROM = " FROM crawl_job j JOIN source_site s ON j.site_id = s.id";
     private static final JdbcHelper.RowMapper<CrawlJob> MAPPER = CrawlJobDaoImpl::map;
 
@@ -34,7 +34,7 @@ public class CrawlJobDaoImpl implements CrawlJobDao {
             params.add(status.trim());
         }
         return JdbcHelper.queryList(conn, "SELECT " + COLUMNS + FROM + where
-                + " ORDER BY j.created_at DESC, j.id DESC", MAPPER, params.toArray());
+                + " ORDER BY j.created_at DESC, j.id DESC LIMIT 100", MAPPER, params.toArray());
     }
 
     @Override
@@ -70,6 +70,7 @@ public class CrawlJobDaoImpl implements CrawlJobDao {
 
     private static CrawlJob map(ResultSet rs) throws SQLException {
         CrawlJob job = new CrawlJob();
+        job.documentId = JdbcHelper.getLong(rs,"document_id");
         job.setId(JdbcHelper.getLong(rs, "id"));
         job.setSiteId(JdbcHelper.getLong(rs, "site_id"));
         job.setSiteName(rs.getString("site_name"));

@@ -146,7 +146,7 @@ public class AnalysisEngine {
                     + "的偏好权重为 " + weight.stripTrailingZeros().toPlainString()
                     + "，" + (strong ? "高于" : "低于") + "全国基准 1.000；基准配方在该维度的得分为 "
                     + baseline.get(dimension).stripTrailingZeros().toPlainString() + "。");
-            suggestion.setRisk("区域画像为课设演示数据，实际投放前需结合目标城市消费者测试校准。");
+            suggestion.setRisk("内置区域画像为示例数据，实际投放前需结合目标城市消费者测试校准。");
             suggestion.setChangeText("权重 " + weight.stripTrailingZeros().toPlainString());
             suggestions.add(suggestion);
         }
@@ -160,7 +160,8 @@ public class AnalysisEngine {
         List<FlavorDelta> significant = new ArrayList<>();
         for (FlavorDelta delta : outcome.getDeltas()) {
             boolean moved = FlavorDelta.STATUS_DOWN.equals(delta.getStatus())
-                    || FlavorDelta.STATUS_UP.equals(delta.getStatus());
+                    || FlavorDelta.STATUS_UP.equals(delta.getStatus())
+                    || FlavorDelta.STATUS_OUT_OF_RANGE.equals(delta.getStatus());
             if (moved && delta.getDiff().abs().compareTo(MIN_ABS_DIFF) >= 0) {
                 significant.add(delta);
             }
@@ -172,8 +173,7 @@ public class AnalysisEngine {
                 .append("」与目标方案，共 ").append(target.getItems() == null ? 0 : target.getItems().size())
                 .append(" 项配料；");
         if (significant.isEmpty()) {
-            sb.append("八维风味整体保持稳定（各维度变化均在 ±")
-                    .append(FlavorDelta.STABLE_THRESHOLD.stripTrailingZeros().toPlainString()).append("% 以内）。");
+            sb.append("没有同时达到 1 分和 5% 变化幅度的维度，请结合下方分值判断小幅变化。");
         } else {
             sb.append("主要变化：");
             int limit = Math.min(3, significant.size());
@@ -208,8 +208,8 @@ public class AnalysisEngine {
         StringBuilder sb = new StringBuilder();
 
         sb.append("一、计算口径").append('\n');
-        sb.append("基准与目标的风味向量均按「食材用量占比 × 该食材的维度属性值」加权平均得到（0-100 相对评分），")
-                .append("已按各自配方总量归一化，因此总用量不同的配方之间可以比较。").append('\n');
+        sb.append("基准与目标的风味向量均按「食材在有效重量中的占比 × 该食材的维度属性值」加权平均得到（0-100 相对评分），")
+                .append("已按各自有属性的食材总重归一化，因此总用量不同的配方之间可以比较。").append('\n');
         sb.append("偏移比例 =（目标得分 - 基准得分）/ max(|基准得分|, ")
                 .append(FlavorDelta.MIN_BASELINE.stripTrailingZeros().toPlainString())
                 .append(") × 100%；变化幅度小于 ±")
@@ -244,17 +244,17 @@ public class AnalysisEngine {
                     .append("，对应建议已在建议表中给出触发原因与参考幅度。").append('\n');
         }
 
-        sb.append('\n').append("三、数据完整度与置信度").append('\n');
+        sb.append('\n').append("三、数据覆盖与规则参考分").append('\n');
         sb.append("基准配方数据完整度 ").append(plain(baselineCompleteness))
                 .append("%，目标配方数据完整度 ").append(plain(targetCompleteness)).append("%；")
-                .append("结果置信度 = 完整度 × 0.8 + 规则覆盖率 × 0.2 = ").append(plain(outcome.getConfidence())).append("%。").append('\n');
+                .append("参考分 = 完整度 × 0.8 + 命中规则种类得分（3 种封顶）× 0.2 = ").append(plain(outcome.getConfidence())).append(" 分。这个分数只描述输入与规则覆盖，不代表试产成功概率。").append('\n');
         String missing = describeMissing(baseline, target);
         if (missing != null) {
             sb.append("以下配料缺少风味属性数据，未参与加权计算：").append(missing).append("。").append('\n');
         }
 
         sb.append('\n').append("四、免责声明").append('\n');
-        sb.append("本结果基于课程设计阶段的演示数据与结构化规则生成，不等同于实验室仪器检测或感官评价结论，")
+        sb.append("本结果基于快照中的风味属性与规则生成，示例评分只用于方向比较，不等同于实验室仪器检测或感官评价结论，")
                 .append("也不构成新品上市成功率的预测。最终配方仍需经过试产、感官评价与食品安全审核。");
         return sb.toString();
     }

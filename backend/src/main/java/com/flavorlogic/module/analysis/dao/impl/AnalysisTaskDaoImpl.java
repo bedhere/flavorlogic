@@ -34,7 +34,7 @@ public class AnalysisTaskDaoImpl implements AnalysisTaskDao {
             "t.id, t.user_id, t.recipe_id, t.region_profile_id, t.task_name, t.goal_type, t.target_region, "
                     + "t.constraint_json, t.baseline_snapshot_json, t.target_snapshot_json, "
                     + "t.status, t.error_message, t.created_at, t.started_at, t.finished_at, "
-                    + "u.nickname AS username, r.name AS recipe_name, "
+                    + "u.nickname AS username, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(t.baseline_snapshot_json, '$.recipeName')),r.name) AS recipe_name, "
                     + "ar.summary AS summary, ar.confidence AS confidence, "
                     + "CASE WHEN ar.id IS NULL THEN 0 ELSE 1 END AS has_result";
 
@@ -42,7 +42,7 @@ public class AnalysisTaskDaoImpl implements AnalysisTaskDao {
     private static final String LIST_COLUMNS =
             "t.id, t.user_id, t.recipe_id, t.region_profile_id, t.task_name, t.goal_type, t.target_region, "
                     + "t.status, t.error_message, t.created_at, t.started_at, t.finished_at, "
-                    + "r.name AS recipe_name, ar.summary AS summary, ar.confidence AS confidence, "
+                    + "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(t.baseline_snapshot_json, '$.recipeName')),r.name) AS recipe_name, ar.summary AS summary, ar.confidence AS confidence, "
                     + "CASE WHEN ar.id IS NULL THEN 0 ELSE 1 END AS has_result";
 
     /** 列表查询的联表片段：列表需要配方名称与结果摘要，故固定联这两张表 */

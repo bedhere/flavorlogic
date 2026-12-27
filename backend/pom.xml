@@ -9,7 +9,7 @@
     <version>1.0.0</version>
     <packaging>war</packaging>
     <name>食之有理 FlavorLogic</name>
-    <description>面向食品研发场景的配方与风味分析 Web 应用（第一阶段 Web 课设版）</description>
+    <description>面向食品研发场景的配方与风味分析 Web 应用与试产管理平台</description>
 
     <properties>
         <maven.compiler.release>11</maven.compiler.release>
@@ -39,9 +39,21 @@
             <artifactId>mysql-connector-j</artifactId>
             <version>8.4.0</version>
         </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes><exclude>db.properties</exclude></excludes>
+            </resource>
+        </resources>
         <finalName>flavorlogic</finalName>
         <plugins>
             <plugin>

@@ -6,8 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>注册 · 食之有理 FlavorLogic</title>
   <link rel="stylesheet" href="../../shared/vendor/bootstrap.min.css" />
-  <link rel="stylesheet" href="../../shared/styles/app.css?v=3" />
-  <link rel="stylesheet" href="../../shared/styles/pages.css?v=3" />
+  <link rel="stylesheet" href="../../shared/styles/app.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/pages.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/research.css?v=31" />
 </head>
 <body>
 <div class="auth-page">
@@ -25,10 +26,11 @@
         <li>密码使用 PBKDF2 加盐哈希存储，不保存明文</li>
       </ul>
     </div>
-    <div style="color:rgba(241,243,233,.5);font-size:11.5px">食之有理 FlavorLogic · 第一阶段 Web 课设版</div>
+    <div style="color:rgba(241,243,233,.5);font-size:11.5px">食之有理 FlavorLogic · 团队工作台</div>
   </section>
 
   <section class="auth-form-side">
+    <div class="theme-standalone"><button type="button" class="icon-btn" data-mode aria-label="切换亮暗模式">☼</button></div>
     <div class="auth-card">
       <h2>注册新账号</h2>
       <p class="sub">注册后默认为普通用户，管理员权限由后台分配</p>
@@ -45,12 +47,17 @@
         </div>
         <div class="field">
           <label for="password">密码 <span class="req">*</span></label>
-          <input type="password" id="password" name="password" autocomplete="new-password" placeholder="6-20 位" />
+          <input type="password" id="password" name="password" autocomplete="new-password" placeholder="10-72 位" />
           <div class="error"></div>
         </div>
         <div class="field">
           <label for="confirmPassword">确认密码 <span class="req">*</span></label>
           <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" placeholder="再次输入密码" />
+          <div class="error"></div>
+        </div>
+        <div class="field" id="inviteGroup" hidden>
+          <label for="inviteCode">企业邀请码 <span class="req">*</span></label>
+          <input id="inviteCode" maxlength="100" autocomplete="off" placeholder="向团队管理员获取" />
           <div class="error"></div>
         </div>
         <button class="primary-btn" type="submit" id="registerBtn" style="width:100%;margin-top:18px">注册账号</button>
@@ -62,9 +69,9 @@
 
 <script src="../../shared/vendor/jquery.min.js"></script>
 <script src="../../shared/vendor/bootstrap.bundle.min.js"></script>
-<script src="../../shared/core/common.js?v=4"></script>
-<script src="../../shared/core/api.js?v=20261014"></script>
-<script src="auth-api.js?v=20261014"></script>
-<script src="register.js?v=3"></script>
+<script src="../../shared/core/common.js?v=31"></script>
+<script src="../../shared/core/api.js?v=31"></script>
+<script src="auth-api.js?v=31"></script>
+<script src="register.js?v=31"></script>
 </body>
 </html>

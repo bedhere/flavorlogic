@@ -5,7 +5,7 @@
    安全：除正文 content 由后端 TextUtil.sanitizeHtml 白名单过滤后
         直接 .html() 注入外，其余字段一律 FL.escape()
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 文章编号：来自列表页 article-detail.html?id=x */
@@ -130,4 +130,4 @@
     return /^https?:\/\/[^"'\s<>]+$/i.test(value) ? value : '';
     return FL.assetUrl(safe);
   }
-}(window.jQuery, window.FL));
+});

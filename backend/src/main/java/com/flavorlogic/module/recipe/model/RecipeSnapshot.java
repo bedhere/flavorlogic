@@ -1,5 +1,7 @@
 package com.flavorlogic.module.recipe.model;
 
+import com.flavorlogic.module.reference.BatchMetrics;
+import com.flavorlogic.module.reference.FoodCatalog;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -17,13 +19,16 @@ public class RecipeSnapshot implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    public Integer versionNo;
+    public BatchMetrics metrics;
+    public Map<String,BigDecimal> regionWeights;
     private Long recipeId;
     private String recipeName;
     private String productType;
     private String processNote;
     /** 快照生成时间 */
     private String snapshotAt;
-    /** 配方总用量（同单位口径下的演示值） */
+    /** 配方总重量（g） */
     private BigDecimal totalAmount;
     private List<SnapshotItem> items = new ArrayList<>();
 
@@ -39,6 +44,12 @@ public class RecipeSnapshot implements Serializable {
         private String ingredientCategory;
         private BigDecimal amount;
         private String unit;
+        private BigDecimal costPerUnit;
+        public FoodCatalog.Food reference;
+        public String referenceNote;
+        public Long referenceRevision;
+        public BigDecimal getCostPerUnit() { return costPerUnit; }
+        public void setCostPerUnit(BigDecimal price) { costPerUnit = price; }
         /** 食材属性来源，通常为人工维护或已应用的证据版本。 */
         private String dataSource;
         /** 该食材在分析时刻的八维属性 */

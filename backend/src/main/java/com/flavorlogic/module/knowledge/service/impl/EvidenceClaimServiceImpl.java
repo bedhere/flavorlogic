@@ -73,6 +73,9 @@ public class EvidenceClaimServiceImpl extends BaseService implements EvidenceCla
                     && TextUtil.isBlank(claim.getMethod())) {
                 throw BizException.conflict("测量类声明批准前必须填写测量方法");
             }
+            if (EvidenceClaim.APPROVED.equals(safeStatus) && !document.getContentText().contains(claim.getQuoteText())) {
+                throw BizException.conflict("未在原文中找到该摘录，请使用可逐字核对的内容");
+            }
             claimDao.updateReview(conn, id, safeStatus, operatorId, safeNote);
             return claimDao.findById(conn, id);
         });

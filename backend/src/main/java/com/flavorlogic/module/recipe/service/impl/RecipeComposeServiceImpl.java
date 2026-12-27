@@ -9,6 +9,7 @@ import com.flavorlogic.module.region.dao.impl.RegionProfileDaoImpl;
 import com.flavorlogic.module.analysis.engine.FlavorEngine;
 import com.flavorlogic.module.recipe.engine.KnowledgeIndex;
 import com.flavorlogic.module.recipe.engine.RecipeComposer;
+import com.flavorlogic.module.recipe.engine.RecipeInputs;
 import com.flavorlogic.module.analysis.model.AnalysisConstraints;
 import com.flavorlogic.module.recipe.model.ComposedRecipe;
 import com.flavorlogic.module.analysis.model.FlavorKnowledge;
@@ -66,13 +67,14 @@ public class RecipeComposeServiceImpl extends BaseService implements RecipeCompo
         GoalVector goal = goalTemplateService.expand(goalType, baselineVector, region);
 
         AnalysisConstraints constraints = new AnalysisConstraints();
-        constraints.setAllergens(allergens == null ? new ArrayList<>() : new ArrayList<>(allergens));
+        constraints.setAllergens(RecipeInputs.exclusions(allergens));
 
         Map<String, List<FlavorKnowledge>> cardIndex = KnowledgeIndex.build(
                 loadKnowledge(), goal.getGoalType(), constraints);
         Map<String, Ingredient> ingredientByName = loadIngredientIndex();
 
         ComposedRecipe result = composer.compose(baseline, goal, cardIndex, ingredientByName);
+        result.getItems().forEach(item -> RecipeInputs.checkExclusions(item.getIngredientName(), constraints.getAllergens()));
         result.setGoalType(goal.getGoalType());
         return result;
     }

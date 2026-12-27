@@ -58,10 +58,10 @@ public class FlavorEngine {
                 usableAmount = usableAmount.add(amount);
             }
         }
-        if (totalAmount.compareTo(MIN_TOTAL_AMOUNT) <= 0) {
+        if (totalAmount.compareTo(MIN_TOTAL_AMOUNT) < 0) {
             throw BizException.badRequest("配方总用量必须大于 0，请检查配料用量");
         }
-        if (usableAmount.compareTo(MIN_TOTAL_AMOUNT) <= 0) {
+        if (usableAmount.compareTo(MIN_TOTAL_AMOUNT) < 0) {
             throw BizException.badRequest("配方中没有可用于计算的食材属性数据，请先由管理员补充食材风味属性");
         }
 
@@ -81,7 +81,7 @@ public class FlavorEngine {
             }
             vector.put(dimension, sum.divide(usableAmount, CALC_SCALE, RoundingMode.HALF_UP));
         }
-        vector.setTotalAmount(FlavorVector.normalize(totalAmount));
+        vector.setTotalAmount(totalAmount);
         vector.setItemCount(snapshot.getItems().size());
         return vector;
     }
@@ -187,11 +187,11 @@ public class FlavorEngine {
                 }
             }
             StringBuilder note = new StringBuilder();
-            if (downName != null) {
+            if (downName != null && FlavorVector.normalize(down).signum()!=0) {
                 note.append("「").append(downName).append("」贡献减少 ")
                         .append(FlavorVector.normalize(down.abs()));
             }
-            if (upName != null) {
+            if (upName != null && FlavorVector.normalize(up).signum()!=0) {
                 if (note.length() > 0) {
                     note.append("，");
                 }
@@ -209,7 +209,7 @@ public class FlavorEngine {
     }
 
     /**
-     * 计算每个食材在每个维度上的绝对贡献（用量 × 属性值）。
+     * 计算每个食材在每个维度上的加权贡献（有效重量占比 × 属性值 × 区域权重）。
      *
      * @param snapshot 配方快照
      * @return 食材名 → 维度 → 贡献值
@@ -219,6 +219,10 @@ public class FlavorEngine {
         if (snapshot == null || snapshot.getItems() == null) {
             return result;
         }
+        BigDecimal usable = snapshot.getItems().stream().filter(this::hasAttributes)
+                .map(RecipeSnapshot.SnapshotItem::getAmount).filter(q -> q != null && q.signum() > 0)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (usable.signum() <= 0) return result;
         for (RecipeSnapshot.SnapshotItem item : snapshot.getItems()) {
             if (item.getAmount() == null || item.getAmount().signum() <= 0 || !hasAttributes(item)) {
                 continue;
@@ -230,7 +234,10 @@ public class FlavorEngine {
                 if (attribute == null) {
                     continue;
                 }
-                BigDecimal value = item.getAmount().multiply(attribute);
+                BigDecimal weight = snapshot.regionWeights == null ? BigDecimal.ONE
+                        : snapshot.regionWeights.getOrDefault(dimension,BigDecimal.ONE);
+                BigDecimal value = item.getAmount().multiply(attribute).multiply(weight)
+                        .divide(usable, 8, RoundingMode.HALF_UP);
                 byDimension.merge(dimension, value, BigDecimal::add);
             }
         }

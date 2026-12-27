@@ -184,14 +184,14 @@ public final class ValidationUtil {
     }
 
     /**
-     * 密码规则校验：长度 6-20。
+     * 密码规则校验：长度 10-72。
      *
      * @param password 密码
      * @return 校验后的密码
      */
     public static String requirePassword(String password) {
-        if (password == null || password.length() < 6 || password.length() > 20) {
-            throw BizException.badRequest("密码长度必须在 6-20 位之间");
+        if (password == null || password.length() < 10 || password.length() > 72 || password.isBlank()) {
+            throw BizException.badRequest("密码长度必须在 10-72 位之间");
         }
         return password;
     }

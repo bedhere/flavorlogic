@@ -46,7 +46,7 @@ public class UserServiceImpl extends BaseService implements UserService {
     @Override
     public User login(String username, String password) {
         String name = ValidationUtil.requireText(username, "用户名", 50);
-        if (TextUtil.isBlank(password)) {
+        if (TextUtil.isBlank(password) || password.length() > 128) {
             throw BizException.badRequest("密码不能为空");
         }
         User user = read(conn -> userDao.findByUsername(conn, name));

@@ -1,0 +1,25 @@
+[Unit]
+Description=FlavorLogic private MySQL
+After=network.target
+
+[Service]
+User=fldb
+Group=fldb
+RuntimeDirectory=flavorlogic-db
+RuntimeDirectoryMode=0750
+StateDirectory=flavorlogic-db
+StateDirectoryMode=0750
+ExecStart=/opt/flavorlogic/tools/mysql/bin/mysqld --defaults-file=/etc/flavorlogic/mysql.cnf
+TimeoutStartSec=120
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=10000
+MemoryMax=780M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

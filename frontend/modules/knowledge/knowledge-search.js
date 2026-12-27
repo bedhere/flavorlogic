@@ -4,7 +4,7 @@
    只展示 source_document.review_status = APPROVED 的资料。
    当前由 MySQL FULLTEXT 提供检索，后续接入 Yuxi 时保持页面和接口不变。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   var state = { query: '', limit: 10 };
@@ -85,4 +85,4 @@
     }).join('');
     $('#knowledgeSearchResults').html('<div class="knowledge-result-list">' + cards + '</div>');
   }
-}(window.jQuery, window.FL));
+});

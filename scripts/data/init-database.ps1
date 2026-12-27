@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [ValidatePattern('^[A-Za-z0-9_]+$')]
     [string]$DatabaseName = 'flavor_logic',
@@ -37,9 +37,11 @@ try {
     $env:MYSQL_PWD = $databasePassword
     $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $mysqlArgs = @('-h', $databaseHost, '-P', $databasePort, '-u', $databaseUser, '--default-character-set=utf8mb4')
-    foreach ($relative in @('database\schema\flavor_logic.sql', 'database\seeds\base_data.sql')) {
+    foreach ($relative in @('database\schema\flavor_logic.sql', 'database\seeds\base_data.sql',
+            'database\migrations\003-rd-workflow.sql','database\seeds\food_links.sql','database\migrations\004-material-sources.sql','database\seeds\source_sites.sql')) {
         $sql = Get-Content -LiteralPath (Join-Path $projectRoot $relative) -Raw -Encoding UTF8
         $sql = $sql.Replace('`flavor_logic`', ('`' + $DatabaseName + '`'))
+        if ($relative -notmatch 'schema') { $sql = 'USE ' + $DatabaseName + ';' + [Environment]::NewLine + $sql }
         $sql | & $MySqlCommand @mysqlArgs
         if ($LASTEXITCODE -ne 0) { throw "数据库初始化失败：$relative" }
         Write-Host "已执行：$relative"

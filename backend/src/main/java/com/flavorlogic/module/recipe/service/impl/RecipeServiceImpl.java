@@ -1,6 +1,9 @@
 package com.flavorlogic.module.recipe.service.impl;
 
 import com.flavorlogic.module.ingredient.dao.IngredientDao;
+import com.flavorlogic.module.recipe.engine.RecipeInputs;
+import com.flavorlogic.module.reference.BatchMetrics;
+import com.flavorlogic.module.reference.FoodReferences;
 import com.flavorlogic.module.recipe.dao.RecipeDao;
 import com.flavorlogic.module.recipe.dao.RecipeItemDao;
 import com.flavorlogic.module.ingredient.dao.impl.IngredientDaoImpl;
@@ -27,10 +30,8 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -48,8 +49,6 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
 
     private static final Logger LOG = Logger.getLogger(RecipeServiceImpl.class.getName());
 
-    private static final int MAX_ITEMS = 50;
-    private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999.999");
 
     /** 批量画像一次最多计算的配方数，避免列表接口被超大配方库拖慢 */
     private static final int MAX_PROFILE_RECIPES = 200;
@@ -65,8 +64,8 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
         if (userId == null) {
             throw BizException.unauthorized("请先登录");
         }
-        normalize(recipe);
         return write(conn -> {
+            normalize(conn, recipe);
             recipe.setUserId(userId);
             recipe.setVersionNo(1);
             recipe.setStatus(Recipe.STATUS_ACTIVE);
@@ -81,7 +80,6 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
         if (recipe.getId() == null) {
             throw BizException.badRequest("缺少配方编号");
         }
-        normalize(recipe);
         return write(conn -> {
             Recipe existing = recipeDao.findById(conn, recipe.getId());
             if (existing == null || existing.getStatus() == null
@@ -91,10 +89,16 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
             if (!existing.getUserId().equals(userId)) {
                 throw BizException.forbidden("无权修改他人的配方");
             }
+            if (recipe.getVersionNo() == null || !recipe.getVersionNo().equals(existing.getVersionNo())) {
+                throw BizException.conflict("配方版本已变化，请刷新查看最新版本再保存");
+            }
+            normalize(conn, recipe);
             recipe.setUserId(existing.getUserId());
             recipe.setVersionNo((existing.getVersionNo() == null ? 1 : existing.getVersionNo()) + 1);
             recipe.setStatus(Recipe.STATUS_ACTIVE);
-            recipeDao.update(conn, recipe);
+            if (recipeDao.update(conn, recipe) != 1) {
+                throw BizException.conflict("其他窗口刚刚更新了配方，请刷新后重试");
+            }
             recipeItemDao.deleteByRecipe(conn, recipe.getId());
             saveItems(conn, recipe.getId(), recipe.getItems());
             return recipe;
@@ -152,6 +156,10 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
             if (!recipe.getUserId().equals(userId)) {
                 throw BizException.forbidden("无权删除他人的配方");
             }
+            if (com.flavorlogic.common.persistence.JdbcHelper.queryLong(conn,
+                    "SELECT COUNT(*) FROM rd_iteration WHERE next_recipe_id=?", recipeId)>0) {
+                throw BizException.conflict("该配方已关联试产决策，需要保留以便追溯");
+            }
             recipeDao.softDelete(conn, recipeId);
         });
     }
@@ -165,6 +173,23 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
     @Override
     public long countByUser(Long userId) {
         return read(conn -> recipeDao.countActiveByUser(conn, userId));
+    }
+
+    @Override
+    public List<RecipeSnapshot> comparison(Recipe recipe, List<RecipeItem> targetItems) {
+        return write(conn -> {
+            Recipe current = recipeDao.findById(conn, recipe.getId());
+            if (current == null || current.getStatus() != Recipe.STATUS_ACTIVE
+                    || !current.getUserId().equals(recipe.getUserId())
+                    || !current.getVersionNo().equals(recipe.getVersionNo())) {
+                throw BizException.conflict("基准配方已更新，请刷新后重新分析");
+            }
+            current.setItems(recipeItemDao.listByRecipe(conn, current.getId()));
+            RecipeSnapshot base = buildSnapshot(conn, current);
+            RecipeInputs.normalize(targetItems, ingredientDao.listEnabled(conn));
+            current.setItems(targetItems);
+            return List.of(base, buildSnapshot(conn, current));
+        });
     }
 
     @Override
@@ -187,6 +212,7 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
     private RecipeSnapshot buildSnapshot(Connection conn, Recipe recipe) {
         RecipeSnapshot snapshot = new RecipeSnapshot();
         snapshot.setRecipeId(recipe.getId());
+        snapshot.versionNo = recipe.getVersionNo();
         snapshot.setRecipeName(recipe.getName());
         snapshot.setProductType(recipe.getProductType());
         snapshot.setProcessNote(recipe.getProcessNote());
@@ -206,15 +232,27 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
             }
         }
 
+        Map<Long, FoodReferences.Link> links = new LinkedHashMap<>();
+        for (FoodReferences.Link link : FoodReferences.links(conn, ingredientIds)) {
+            links.put(link.ingredientId, link);
+        }
         BigDecimal total = BigDecimal.ZERO;
         for (RecipeItem item : items) {
             RecipeSnapshot.SnapshotItem snapshotItem = new RecipeSnapshot.SnapshotItem();
+            RecipeInputs.normalizeMass(item);
             snapshotItem.setIngredientId(item.getIngredientId());
+            snapshotItem.setCostPerUnit(item.getCostPerUnit());
+            FoodReferences.Link link = links.get(item.getIngredientId());
+            if (link != null) {
+                snapshotItem.reference = link.food;
+                snapshotItem.referenceNote = link.note;
+                snapshotItem.referenceRevision = link.revision;
+            }
             snapshotItem.setAmount(item.getAmount());
             snapshotItem.setUnit(TextUtil.defaultIfBlank(item.getUnit(), "g"));
 
             Ingredient ingredient = item.getIngredientId() == null ? null : ingredientMap.get(item.getIngredientId());
-            if (ingredient != null) {
+            if (ingredient != null && Integer.valueOf(1).equals(ingredient.getStatus())) {
                 snapshotItem.setIngredientName(ingredient.getName());
                 snapshotItem.setIngredientCategory(ingredient.getCategory());
                 snapshotItem.setDataSource(ingredient.getDataSource());
@@ -236,6 +274,7 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
             snapshot.getItems().add(snapshotItem);
         }
         snapshot.setTotalAmount(total);
+        snapshot.metrics = BatchMetrics.of(snapshot.getItems());
         return snapshot;
     }
 
@@ -295,40 +334,13 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
      *
      * @param recipe 配方
      */
-    private void normalize(Recipe recipe) {
+    private void normalize(Connection conn, Recipe recipe) {
         recipe.setName(ValidationUtil.requireText(recipe.getName(), "配方名称", 100));
         recipe.setProductType(ValidationUtil.optionalText(recipe.getProductType(), 50, "产品类型"));
         recipe.setProcessNote(ValidationUtil.optionalText(recipe.getProcessNote(), 2000, "工艺说明"));
         recipe.setRemark(ValidationUtil.optionalText(recipe.getRemark(), 500, "配方备注"));
 
-        List<RecipeItem> items = recipe.getItems();
-        if (items == null || items.isEmpty()) {
-            throw BizException.badRequest("配方至少需要一项配料");
-        }
-        if (items.size() > MAX_ITEMS) {
-            throw BizException.badRequest("单个配方最多支持 " + MAX_ITEMS + " 项配料");
-        }
-        Set<String> seen = new LinkedHashSet<>();
-        int sort = 0;
-        for (RecipeItem item : items) {
-            if (TextUtil.isBlank(item.getIngredientName())) {
-                throw BizException.badRequest("第 " + (sort + 1) + " 项配料缺少食材名称");
-            }
-            item.setIngredientName(ValidationUtil.requireText(item.getIngredientName(), "食材名称", 100));
-            item.setAmount(ValidationUtil.requireDecimal(
-                    item.getAmount() == null ? null : item.getAmount().toPlainString(),
-                    "「" + item.getIngredientName() + "」的用量", new BigDecimal("0.001"), MAX_AMOUNT));
-            item.setUnit(TextUtil.defaultIfBlank(
-                    ValidationUtil.optionalText(item.getUnit(), 20, "用量单位"), "g"));
-            if (item.getCostPerUnit() != null && item.getCostPerUnit().signum() < 0) {
-                throw BizException.badRequest("单位成本不能为负数");
-            }
-            item.setSortNo(sort++);
-            seen.add(item.getIngredientName());
-        }
-        if (seen.size() != items.size()) {
-            throw BizException.badRequest("同一配方中存在重复食材，请合并后再提交");
-        }
+        RecipeInputs.normalize(recipe.getItems(), ingredientDao.listEnabled(conn));
     }
 
     /**

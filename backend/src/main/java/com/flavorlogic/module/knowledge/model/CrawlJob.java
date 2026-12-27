@@ -14,6 +14,7 @@ public class CrawlJob implements Serializable {
     public static final String CANCELLED = "CANCELLED";
 
     private Long id;
+    public Long documentId;
     private Long siteId;
     private String siteName;
     private String seedUrl;

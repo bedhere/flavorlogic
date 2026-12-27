@@ -5,12 +5,12 @@
      GET  /api/recipes?page=1&pageSize=50   —— 基准配方候选
      GET  /api/regions                      —— 目标区域候选
      GET  /api/recipes/{id}/compose?…       —— 合成（只算不存）
-     POST /api/recipes                      —— 「采用为新配方」时落库
+     POST /api/recipes                      —— 「另存为草稿」时落库
    ------------------------------------------------------------
    本页是产品的核心入口：它的交付物是「一张配料表」，不是一份分析报告。
    八维数据与调整依据都只是支撑这份配方的依据，因此排在配方之后。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   var state = {
@@ -59,10 +59,21 @@
     $body.on('click', '#retryBtn', function () { init(); });
     $body.on('click', '#generateBtn', generate);
     $body.on('click', '#adoptBtn', openAdoptDialog);
+    $body.on('click', '#compareBtn', function () {
+      if (!state.result || !state.source) return;
+      var id = state.source.id;
+      try {
+        sessionStorage.setItem('fl-candidate-' + FL.user.id + '-' + id, JSON.stringify({
+          createdAt: Date.now(), versionNo: state.source.versionNo, items: candidateItems(),
+          goalType: state.result.goalType, regionProfileId: $('#regionProfileId').val(), allergens: $('#allergens').val()
+        }));
+        location.href = FL.ctx + '/modules/analysis/analysis-run.html?recipeId=' + encodeURIComponent(id) + '&candidate=1';
+      } catch (_) { FL.toast('浏览器无法暂存候选方案，请允许会话存储或另存草稿。','warn'); }
+    });
     $body.on('click', '#adoptConfirmBtn', submitAdopt);
     // 一改设置就把上一次的生成结果收起，避免误以为结果属于新设置
-    $body.on('change', '#baseRecipe, #goalType, #regionProfileId', function () {
-      if (state.result) { state.result = null; renderSettings(); }
+    $body.on('input change', '#baseRecipe, #goalType, #regionProfileId, #allergens', function () {
+      if (state.result) { state.result = null; $('#resultHost').empty(); }
     });
   }
 
@@ -146,6 +157,7 @@
 
     clearGenerateError();
     state.generating = true;
+    $('#baseRecipe, #goalType, #regionProfileId, #allergens').prop('disabled', true);
     var $btn = $('#generateBtn').prop('disabled', true).text('生成中…').css('opacity', '.6');
     $('#resultHost').html(FL.loading('正在合成配方…'));
 
@@ -154,18 +166,20 @@
       regionProfileId: $('#regionProfileId').val() || null,
       allergens: $.trim($('#allergens').val() || '') || null
     });
-    // 基准配方详情与合成结果一起取：采用为新配方时需要原配方的主体信息
+    // 基准配方详情与合成结果一起取：另存为草稿时需要原配方的主体信息
     Promise.all([
       FL.recipeApi.getRecipesById('' + encodeURIComponent(recipeId)),
       FL.recipeApi.getRecipesById('' + encodeURIComponent(recipeId) + '/compose' + query)
     ]).then(function (results) {
       state.generating = false;
+      $('#baseRecipe, #goalType, #regionProfileId, #allergens').prop('disabled', false);
       $btn.prop('disabled', false).text('生成配方').css('opacity', '');
       state.source = results[0];
       state.result = results[1];
       renderResult();
     })['catch'](function (err) {
       state.generating = false;
+      $('#baseRecipe, #goalType, #regionProfileId, #allergens').prop('disabled', false);
       $btn.prop('disabled', false).text('生成配方').css('opacity', '');
       $('#resultHost').empty();
       showGenerateError(err.message || '配方生成失败，请稍后重试');
@@ -217,11 +231,12 @@
         '</tr>';
     }).join('');
 
-    var head = '<button type="button" class="primary-btn" id="adoptBtn">采用为新配方</button>';
+    var head = '<div class="row-actions"><button type="button" class="secondary-btn" id="adoptBtn">另存草稿</button>' +
+      '<button type="button" class="primary-btn" id="compareBtn">用这版对比 →</button></div>';
     var body =
       '<div class="notice" style="margin-bottom:14px">这是依据「' +
       FL.escape(goalTextOf(data.goalType)) + '」目标为你的基准配方生成的新配方，' +
-      '<strong>可直接用于打样</strong>。每一处用量都注明了依据的知识卡。</div>' +
+      '请先对比原配方，复核每项调整依据和原料规格，再安排打样。</div>' +
       '<div class="table-wrap"><table>' +
       '<thead><tr><th>食材</th><th style="width:110px">用量</th><th style="width:80px">单位</th>' +
       '<th style="width:90px">占比</th><th style="width:190px">说明</th></tr></thead>' +
@@ -287,7 +302,7 @@
       }).join(''));
   }
 
-  /* ---------------- 采用为新配方 ---------------- */
+  /* ---------------- 另存为草稿 ---------------- */
 
   function openAdoptDialog() {
     if (!state.result) { return; }
@@ -300,7 +315,7 @@
       '  <div class="modal-dialog modal-dialog-centered">' +
       '    <div class="modal-content" style="border-radius:12px;border:1px solid var(--line)">' +
       '      <div class="modal-header" style="border-bottom:1px solid var(--line)">' +
-      '        <h5 class="modal-title" style="font-size:15px">采用为新配方</h5>' +
+      '        <h5 class="modal-title" style="font-size:15px">另存为草稿</h5>' +
       '        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>' +
       '      </div>' +
       '      <div class="modal-body">' +
@@ -326,6 +341,16 @@
     modal.show();
   }
 
+  function candidateItems() {
+    return (state.result.items || []).map(function (item) {
+      var source = (state.source.items || []).find(function (i) {
+        return i.ingredientId === item.ingredientId && i.ingredientName === item.ingredientName;
+      });
+      return {ingredientId:item.ingredientId, ingredientName:item.ingredientName, amount:item.amount,
+        unit:item.unit, costPerUnit:source && source.unit === item.unit ? source.costPerUnit : null};
+    });
+  }
+
   function submitAdopt() {
     if (!state.result || !state.source) { return; }
     var name = $.trim($('#adoptName').val() || '');
@@ -341,20 +366,13 @@
       processNote: state.source.processNote || null,
       remark: '由「配方生成」产生；基准配方：' + (state.source.name || '') +
         '；研发目标：' + goalTextOf(state.result.goalType),
-      items: (state.result.items || []).map(function (item) {
-        return {
-          ingredientId: item.ingredientId,
-          ingredientName: item.ingredientName,
-          amount: item.amount,
-          unit: item.unit
-        };
-      })
+      items: candidateItems()
     };
     FL.recipeApi.createRecipes('', payload).then(function () {
       $btn.prop('disabled', false).text('保存到配方库').css('opacity', '');
       $('#adoptModal').modal('hide');
       FL.success('已存入配方库，可在配方库中继续编辑或发起分析', {
-        title: '已采用为新配方', redirect: '/modules/recipe/recipes.html'
+        title: '已保存草稿', redirect: '/modules/recipe/recipes.html'
       });
     })['catch'](function (err) {
       $btn.prop('disabled', false).text('保存到配方库').css('opacity', '');
@@ -402,4 +420,4 @@
       '<div class="panel-body">' + body + '</div>' +
       '</section>';
   }
-}(window.jQuery, window.FL));
+});

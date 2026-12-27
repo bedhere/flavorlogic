@@ -45,6 +45,12 @@ public class AdminKnowledgeServlet extends BaseServlet {
         handle(request, response, () -> {
             User operator = requireAdmin(request);
             SourceDocument document = readBody(request, SourceDocument.class);
+            document.setCrawlJobId(null);
+            document.setReviewerId(null);
+            document.setFilePath(null);
+            document.setYuxiKbId(null);
+            document.setYuxiFileId(null);
+            document.setYuxiStatus(null);
             SourceDocument saved = Services.sourceDocument().importDraft(operator.getId(), document);
             OperationLog.record(request, "导入来源文档", "文档#" + saved.getId(), "进入审核队列");
             return saved;

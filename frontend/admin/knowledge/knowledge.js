@@ -4,7 +4,7 @@
    当前页面只处理已经清洗的文本，不在浏览器或 Servlet 中抓取外网。
    文档先进入 REVIEW_PENDING，管理员确认后才可被知识检索接口返回。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   var query = { keyword: '', reviewStatus: '', page: 1, pageSize: 10 };
@@ -15,9 +15,10 @@
     FL.layout({
       active: 'admin-knowledge',
       title: '来源审核',
-      subtitle: '将公开资料变成可追溯的审核知识；当前阶段只允许人工导入，不自动访问外网',
+      subtitle: '审核手工导入和受控采集的资料。审核通过后，团队可搜索引用。',
       crumb: '管理后台 / <strong>来源审核</strong>',
       adminPage: true,
+      actions:'<a class="primary-btn" href="../../modules/reference/reference.html#collection">采集与 AI 提取 →</a>',
       content: renderShell()
     });
     bind();
@@ -83,13 +84,13 @@
     });
     $('#knowledgeImportBtn').on('click', importDraft);
     $('#siteCreateBtn').on('click', createSite);
-    $(document).on('click', '#knowledgeListRegion [data-action="review"]', function () {
+    $(document).on('click.flPage', '#knowledgeListRegion [data-action="review"]', function () {
       review($(this).data('id'), $(this).data('status'));
     });
-    $(document).on('change', '#knowledgeSelectAll', toggleAll);
-    $(document).on('change', '#knowledgeListRegion [data-action="select-doc"]', toggleOne);
-    $(document).on('click', '#knowledgeListRegion [data-action="bulk-approve"]', bulkApprove);
-    $(document).on('click', '#siteListRegion [data-action="site-toggle"]', function () {
+    $(document).on('change.flPage', '#knowledgeSelectAll', toggleAll);
+    $(document).on('change.flPage', '#knowledgeListRegion [data-action="select-doc"]', toggleOne);
+    $(document).on('click.flPage', '#knowledgeListRegion [data-action="bulk-approve"]', bulkApprove);
+    $(document).on('click.flPage', '#siteListRegion [data-action="site-toggle"]', function () {
       toggleSite($(this).data('id'));
     });
   }
@@ -156,6 +157,9 @@
       ? '<button type="button" class="link-btn" data-action="review" data-id="' + id + '" data-status="APPROVED">通过</button>' +
         '<button type="button" class="link-btn danger" data-action="review" data-id="' + id + '" data-status="REJECTED">拒绝</button>'
       : '<button type="button" class="link-btn" data-action="review" data-id="' + id + '" data-status="ARCHIVED">归档</button>';
+    if (pending || item.reviewStatus === 'APPROVED') {
+      actions = '<a class="link-btn" href="../../modules/reference/reference.html?documentId=' + id + '#collection">原文与 AI 提取</a>' + actions;
+    }
     return '<tr><td class="knowledge-select-col">' + (pending ? '<input type="checkbox" data-action="select-doc" data-id="' + id + '" aria-label="选择 ' + FL.escape(item.title) + '"' + (selectedDocs[String(item.id)] ? ' checked' : '') + ' />' : '<span class="knowledge-check-placeholder">—</span>') + '</td><td><strong>' + FL.escape(item.title) + '</strong><br><a class="knowledge-source-link" href="' + FL.escape(item.url) + '" target="_blank" rel="noopener">' + FL.escape(item.url) + '</a></td>' +
       '<td><span class="knowledge-evidence">' + FL.escape(item.evidenceLevel || 'UNVERIFIED') + '</span></td><td><span class="knowledge-status knowledge-status-' + FL.escape(item.reviewStatus || 'UNKNOWN').toLowerCase() + '">' + FL.escape(statusText) + '</span></td>' +
       '<td>' + FL.escape(item.fetchedAt ? FL.fmtDate(item.fetchedAt) : '—') + '</td><td><div class="row-actions">' + actions + '</div></td></tr>';
@@ -273,4 +277,4 @@
       }).then(function (result) { if (result) { FL.toast('审核状态已更新', 'success', '操作完成'); load(); } })
       ['catch'](function (err) { FL.toast(err.message || '审核失败', 'error', '未完成'); });
   }
-})(jQuery, window.FL);
+});

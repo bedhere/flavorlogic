@@ -38,6 +38,7 @@ public final class RobotsPolicy {
         if (TextUtil.isBlank(site.getRobotsUrl())) {
             throw new IOException("WEB 来源未登记 robots.txt，已阻止自动获取");
         }
+        if (!sameHost(site.getBaseUrl(),site.getRobotsUrl())) throw new IOException("robots 地址须与来源同域");
         String robots = download(site.getRobotsUrl());
         String path;
         try {
@@ -57,7 +58,9 @@ public final class RobotsPolicy {
             String baseHost = base.getHost();
             String targetHost = target.getHost();
             return baseHost != null && targetHost != null && baseHost.equalsIgnoreCase(targetHost)
-                    && ("http".equalsIgnoreCase(target.getScheme()) || "https".equalsIgnoreCase(target.getScheme()));
+                    && "https".equalsIgnoreCase(target.getScheme()) && "https".equalsIgnoreCase(base.getScheme())
+                    && target.getUserInfo()==null && target.getFragment()==null
+                    && (target.getPort()==-1 || target.getPort()==443);
         } catch (RuntimeException e) {
             throw new IOException("地址格式不合法", e);
         }

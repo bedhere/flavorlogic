@@ -1,0 +1,25 @@
+[Unit]
+Description=FlavorLogic private Qwen inference
+After=network.target
+
+[Service]
+User=flmodel
+Group=flmodel
+WorkingDirectory=/opt/flavorlogic/tools/llama
+Environment=LD_LIBRARY_PATH=/opt/flavorlogic/tools/llama
+ExecStart=/opt/flavorlogic/tools/llama/llama-server --model /opt/flavorlogic/models/Qwen3-1.7B-Q4_K_M.gguf --alias flavorlogic-qwen3 --host 127.0.0.1 --port 18087 --threads 3 --threads-batch 3 --parallel 1 --ctx-size 4096 --no-repack --cache-ram 0 --batch-size 256 --ubatch-size 128 --reasoning off --no-webui --no-slots --log-verbosity 1
+Restart=on-failure
+RestartSec=10
+MemoryMax=1650M
+CPUQuota=275%
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

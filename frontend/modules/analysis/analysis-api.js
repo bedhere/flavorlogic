@@ -11,6 +11,7 @@
     /** GET /api/analysis/ */
     getAnalysisById: function (suffix, options) { return FL.get('/api/analysis/' + (suffix || ""), options); },
     /** POST /api/analysis/ */
+    iterate: function (id, body) { return FL.post('/api/analysis/' + encodeURIComponent(id) + '/iterate', body); },
     saveFeedback: function (suffix, body, options) { return FL.post('/api/analysis/' + (suffix || ""), body, options); },
     /** GET /api/ingredients */
     getIngredients: function (suffix, options) { return FL.get('/api/ingredients' + (suffix || ""), options); },

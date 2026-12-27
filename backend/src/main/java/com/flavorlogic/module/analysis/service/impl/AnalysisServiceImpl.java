@@ -1,5 +1,7 @@
 package com.flavorlogic.module.analysis.service.impl;
 import com.flavorlogic.module.recipe.service.impl.RecipeServiceImpl;
+import com.flavorlogic.module.recipe.engine.RecipeInputs;
+import com.flavorlogic.module.analysis.dao.TrialLedger;
 import com.flavorlogic.common.model.FlavorVector;
 
 import com.flavorlogic.module.analysis.dao.AnalysisFeedbackDao;
@@ -7,7 +9,6 @@ import com.flavorlogic.module.analysis.dao.AnalysisResultDao;
 import com.flavorlogic.module.analysis.dao.AnalysisTaskDao;
 import com.flavorlogic.module.analysis.dao.FlavorKnowledgeDao;
 import com.flavorlogic.module.analysis.dao.FlavorRuleDao;
-import com.flavorlogic.module.ingredient.dao.IngredientDao;
 import com.flavorlogic.module.region.dao.RegionProfileDao;
 import com.flavorlogic.module.knowledge.dao.RuleEvidenceDao;
 import com.flavorlogic.module.analysis.dao.impl.AnalysisFeedbackDaoImpl;
@@ -15,7 +16,6 @@ import com.flavorlogic.module.analysis.dao.impl.AnalysisResultDaoImpl;
 import com.flavorlogic.module.analysis.dao.impl.AnalysisTaskDaoImpl;
 import com.flavorlogic.module.analysis.dao.impl.FlavorKnowledgeDaoImpl;
 import com.flavorlogic.module.analysis.dao.impl.FlavorRuleDaoImpl;
-import com.flavorlogic.module.ingredient.dao.impl.IngredientDaoImpl;
 import com.flavorlogic.module.region.dao.impl.RegionProfileDaoImpl;
 import com.flavorlogic.module.knowledge.dao.impl.RuleEvidenceDaoImpl;
 import com.flavorlogic.module.analysis.engine.AnalysisEngine;
@@ -29,9 +29,7 @@ import com.flavorlogic.module.analysis.model.FlavorDelta;
 import com.flavorlogic.module.analysis.model.FlavorKnowledge;
 import com.flavorlogic.module.analysis.model.FlavorRule;
 import com.flavorlogic.module.knowledge.model.EvidenceReference;
-import com.flavorlogic.module.ingredient.model.Ingredient;
 import com.flavorlogic.module.recipe.model.Recipe;
-import com.flavorlogic.module.recipe.model.RecipeItem;
 import com.flavorlogic.module.recipe.model.RecipeSnapshot;
 import com.flavorlogic.module.region.model.RegionProfile;
 import com.flavorlogic.module.analysis.model.Suggestion;
@@ -76,7 +74,6 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
 
     private static final Type DELTA_LIST_TYPE = new TypeToken<List<FlavorDelta>>() { }.getType();
     private static final Type SUGGESTION_LIST_TYPE = new TypeToken<List<Suggestion>>() { }.getType();
-    private static final int MAX_TARGET_ITEMS = 50;
 
     private static final Set<String> GOAL_TYPES = new LinkedHashSet<>(java.util.Arrays.asList(
             AnalysisTask.GOAL_REPLACE, AnalysisTask.GOAL_REDUCE_SUGAR, AnalysisTask.GOAL_REDUCE_FAT,
@@ -85,7 +82,6 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
     private final AnalysisTaskDao taskDao = new AnalysisTaskDaoImpl();
     private final AnalysisResultDao resultDao = new AnalysisResultDaoImpl();
     private final AnalysisFeedbackDao feedbackDao = new AnalysisFeedbackDaoImpl();
-    private final IngredientDao ingredientDao = new IngredientDaoImpl();
     private final RegionProfileDao regionDao = new RegionProfileDaoImpl();
     private final FlavorRuleDao ruleDao = new FlavorRuleDaoImpl();
     private final RuleEvidenceDao ruleEvidenceDao = new RuleEvidenceDaoImpl();
@@ -106,18 +102,16 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
                 "分析类型", GOAL_TYPES.toArray(new String[0]));
 
         Recipe recipe = recipeService.detail(userId, request.getRecipeId());
-        RecipeSnapshot baseline = recipeService.buildSnapshot(recipe);
-        RecipeSnapshot target = buildTargetSnapshot(recipe, request.getTargetItems());
-        // 目标与基准完全相同 → 八维偏移必然全为 0、也不会命中任何规则，
-        // 结果页只会展示一排「稳定」。这种记录没有任何信息量，却会挤占分析历史，
-        // 因此在这里直接拒绝，并明确告诉用户该改什么。
-        //
-        // 注意：第二阶段引入结构化工艺参数后，此校验必须一并比较工艺参数 ——
-        // 配料不变但火候改变的对比是有意义的分析，不能被拦下。
+        if (request.recipeVersion != null && !request.recipeVersion.equals(recipe.getVersionNo())) {
+            throw BizException.conflict("基准版本已经变化，请刷新配方再分析");
+        }
+        List<RecipeSnapshot> snapshots = recipeService.comparison(recipe, request.getTargetItems());
+        RecipeSnapshot baseline = snapshots.get(0);
+        RecipeSnapshot target = snapshots.get(1);
+        // 允许只调整采购价。用量和价格均未变化时避免重复生成任务。
         if (sameRecipeItems(baseline, target)) {
-            throw BizException.badRequest("目标方案与基准配方完全相同，本次分析不会产生任何差异。"
-                    + "请至少调整一项配料（改用量、增减配料或替换食材）后再提交；"
-                    + "如果你只是想了解这份配方自身是什么味道，可以到「配方库」点击它的风味画像。");
+            throw BizException.badRequest("目标方案与基准配方完全相同，请调整重量、单价或配料。"
+                    + "原配方的风味画像可在配方库查看。");
         }
         RegionProfile region = loadRegion(request.getRegionProfileId());
 
@@ -130,6 +124,21 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
             constraints.setHealthGoal("NONE");
         }
 
+        if (constraints.getCostLimit() != null && (constraints.getCostLimit().scale() > 2
+                || constraints.getCostLimit().compareTo(new BigDecimal("999999999.99")) > 0)) {
+            throw BizException.badRequest("请填写有效的每批成本上限，最多两位小数");
+        }
+        constraints.setHealthGoal(ValidationUtil.requireOneOf(constraints.getHealthGoal(),
+                "营养目标", "NONE", "LOW_SUGAR", "LOW_FAT", "LOW_SODIUM"));
+        constraints.setNote(ValidationUtil.optionalText(constraints.getNote(), 500, "约束说明"));
+        constraints.setAllergens(RecipeInputs.exclusions(constraints.getAllergens()));
+        for (RecipeSnapshot.SnapshotItem item : target.getItems()) {
+            RecipeInputs.checkExclusions(item.getIngredientName(),constraints.getAllergens());
+        }
+        if (region != null) {
+            baseline.regionWeights = region.toWeightMap();
+            target.regionWeights = region.toWeightMap();
+        }
         AnalysisTask task = new AnalysisTask();
         task.setUserId(userId);
         task.setRecipeId(recipe.getId());
@@ -222,9 +231,11 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
                 result.setSuggestions(parseList(result.getSuggestionJson(), SUGGESTION_LIST_TYPE));
                 task.setResult(result);
             }
-            if (userId != null) {
-                task.setFeedback(feedbackDao.findByTaskAndUser(conn, taskId, userId));
+            if (task.getBaselineSnapshot() != null) {
+                task.setRecipeName(task.getBaselineSnapshot().getRecipeName());
             }
+            task.setFeedback(feedbackDao.findByTaskAndUser(conn, taskId, task.getUserId()));
+            TrialLedger.attach(conn, task);
             return task;
         });
     }
@@ -235,12 +246,16 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
             throw BizException.badRequest("缺少分析任务编号");
         }
         writeVoid(conn -> {
+            TrialLedger.lockEditable(conn, taskId, userId);
             AnalysisTask task = taskDao.findById(conn, taskId);
             if (task == null) {
                 throw BizException.notFound("分析任务不存在");
             }
             if (!task.getUserId().equals(userId)) {
                 throw BizException.forbidden("无权删除他人的分析记录");
+            }
+            if (TrialLedger.hasTrials(conn, taskId)) {
+                throw BizException.conflict("该任务已有试产记录，需要保留作为研发依据");
             }
             taskDao.delete(conn, taskId);
         });
@@ -262,8 +277,15 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
                     AnalysisFeedback.TRIAL_NOT_TRIED, AnalysisFeedback.TRIAL_PASSED,
                     AnalysisFeedback.TRIAL_PARTIAL, AnalysisFeedback.TRIAL_FAILED);
         }
+        feedback.batchCode = ValidationUtil.optionalText(feedback.batchCode, 64, "试产批号");
+        if (TextUtil.isBlank(feedback.getTrialResult())) feedback.setTrialResult(null);
+        if (feedback.getTrialResult() == null && feedback.getRating() == null
+                && feedback.getHelpful() == null && TextUtil.isBlank(feedback.getComment())) {
+            throw BizException.badRequest("请至少填写一项反馈");
+        }
         feedback.setComment(ValidationUtil.optionalText(feedback.getComment(), 1000, "文字反馈"));
         return write(conn -> {
+            TrialLedger.lockEditable(conn, taskId, userId);
             AnalysisTask task = taskDao.findById(conn, taskId);
             if (task == null) {
                 throw BizException.notFound("分析任务不存在");
@@ -271,8 +293,12 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
             if (!task.getUserId().equals(userId)) {
                 throw BizException.forbidden("只能对自己的分析记录提交反馈");
             }
+            if (!AnalysisTask.STATUS_COMPLETED.equals(task.getStatus())) {
+                throw BizException.conflict("只有已完成的分析才能登记试产");
+            }
             feedback.setTaskId(taskId);
             feedback.setUserId(userId);
+            TrialLedger.record(conn, feedback);
             feedbackDao.upsert(conn, feedback);
             return feedbackDao.findByTaskAndUser(conn, taskId, userId);
         });
@@ -386,7 +412,7 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
     /**
      * 判断目标方案与基准方案的配料是否完全一致。
      *
-     * <p>比较「食材名 + 用量 + 单位」三项，忽略明细的排列顺序；
+     * <p>比较「食材名 + 用量 + 单位 + 单价」三项，忽略明细的排列顺序；
      * 用量用 {@link BigDecimal#stripTrailingZeros()} 归一后再比，避免 100 与 100.000 被判为不同。</p>
      *
      * @param baseline 基准快照
@@ -418,7 +444,7 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
     }
 
     /**
-     * 生成用于比对配料的键：食材名 + 用量 + 单位。
+     * 生成用于比对配料的键：食材名 + 用量 + 单位 + 单价。
      *
      * @param item 快照配料
      * @return 比对键
@@ -428,55 +454,8 @@ public class AnalysisServiceImpl extends BaseService implements AnalysisService 
         String amount = item.getAmount() == null
                 ? "" : item.getAmount().stripTrailingZeros().toPlainString();
         String unit = item.getUnit() == null ? "" : item.getUnit().trim();
-        return name + "|" + amount + "|" + unit;
-    }
-
-    /**
-     * 构建目标方案快照：补齐食材编号，固化属性。
-     *
-     * @param recipe      基准配方
-     * @param targetItems 前端提交的目标配料
-     * @return 目标快照
-     */
-    private RecipeSnapshot buildTargetSnapshot(Recipe recipe, List<RecipeItem> targetItems) {
-        if (targetItems == null || targetItems.isEmpty()) {
-            throw BizException.badRequest("请至少保留一项目标配料");
-        }
-        if (targetItems.size() > MAX_TARGET_ITEMS) {
-            throw BizException.badRequest("目标方案最多支持 " + MAX_TARGET_ITEMS + " 项配料");
-        }
-        Map<String, Long> idByName = new LinkedHashMap<>();
-        for (Ingredient ingredient : read(ingredientDao::listEnabled)) {
-            idByName.put(ingredient.getName(), ingredient.getId());
-        }
-
-        List<RecipeItem> normalized = new ArrayList<>();
-        Set<String> names = new LinkedHashSet<>();
-        for (RecipeItem item : targetItems) {
-            String name = ValidationUtil.requireText(item.getIngredientName(), "目标方案食材名称", 100);
-            if (!names.add(name)) {
-                throw BizException.badRequest("目标方案中存在重复食材「" + name + "」，请合并后再提交");
-            }
-            RecipeItem copy = new RecipeItem();
-            copy.setIngredientName(name);
-            copy.setIngredientId(item.getIngredientId() != null ? item.getIngredientId() : idByName.get(name));
-            copy.setAmount(ValidationUtil.requireDecimal(
-                    item.getAmount() == null ? null : item.getAmount().toPlainString(),
-                    "「" + name + "」的用量", new BigDecimal("0.001"), new BigDecimal("999999.999")));
-            copy.setUnit(TextUtil.defaultIfBlank(
-                    ValidationUtil.optionalText(item.getUnit(), 20, "用量单位"), "g"));
-            normalized.add(copy);
-        }
-
-        Recipe targetRecipe = new Recipe();
-        targetRecipe.setId(recipe.getId());
-        targetRecipe.setName(recipe.getName());
-        targetRecipe.setProductType(recipe.getProductType());
-        targetRecipe.setItems(normalized);
-        RecipeSnapshot snapshot = recipeService.buildSnapshot(targetRecipe);
-        snapshot.setRecipeId(recipe.getId());
-        snapshot.setRecipeName(recipe.getName());
-        return snapshot;
+        String price = item.getCostPerUnit() == null ? "?" : item.getCostPerUnit().stripTrailingZeros().toPlainString();
+        return name + "|" + amount + "|" + unit + "|" + price;
     }
 
     private RegionProfile loadRegion(Long regionProfileId) {

@@ -38,6 +38,7 @@ public final class SessionUtil {
         }
         HttpSession session = request.getSession(true);
         session.setAttribute(USER_ID, user.getId());
+        session.setAttribute("flAuthVersion", TextUtil.sha256Hex(user.getPasswordHash()));
         session.setAttribute(USERNAME, user.getUsername());
         session.setAttribute(NICKNAME, TextUtil.defaultIfBlank(user.getNickname(), user.getUsername()));
         session.setAttribute(ROLE, TextUtil.defaultIfBlank(user.getRole(), User.ROLE_USER));

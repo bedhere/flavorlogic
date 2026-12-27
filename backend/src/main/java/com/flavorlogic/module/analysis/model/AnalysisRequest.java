@@ -19,6 +19,7 @@ public class AnalysisRequest implements Serializable {
     private String taskName;
     /** 基准配方编号 */
     private Long recipeId;
+    public Integer recipeVersion;
     /** 分析类型：REPLACE / REDUCE_SUGAR / REDUCE_FAT / ADJUST_STIMULATION / REGION_ADAPT / GENERAL */
     private String goalType;
     /** 目标区域画像编号，可为空 */

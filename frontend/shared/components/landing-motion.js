@@ -114,6 +114,7 @@
         var diameter = Math.max(size.x, size.y) || 1;
         model.scale.setScalar(600 / diameter);
         var maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+        var hasTexture = false;
         model.traverse(function (object) {
           if (!object.isMesh) { return; }
           var materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -139,15 +140,20 @@
             material.metalness = 0;
             material.roughness = Math.max(.72, material.roughness || 0);
             if (material.map) {
+              hasTexture = true;
               if (THREE.SRGBColorSpace) { material.map.colorSpace = THREE.SRGBColorSpace; }
               material.map.anisotropy = Math.min(8, maxAnisotropy);
             }
             material.needsUpdate = true;
           });
         });
+        // GLTFLoader can resolve with a blank material after a texture error.
+        // Keep the original coloured fallback visible instead of rendering white.
+        if (!hasTexture) { addFallback(); return; }
         modelRoot.add(model);
         modelReady = true;
         hideFallback();
+        scheduleFrame();
       }, undefined, function () {
         addFallback();
       });
@@ -156,7 +162,12 @@
     }
   }
 
+  function scheduleFrame() {
+    if (!frameId) frameId = window.requestAnimationFrame(render);
+  }
+
   function render(now) {
+    frameId = 0;
     var dt = Math.min(64, now - last);
     last = now;
     if (!reducedMotion) {
@@ -182,22 +193,39 @@
     if (cookieGroup && modelReady) {
       var mobile = window.innerWidth <= 640;
       cookieGroup.position.x = lerp(mobile ? 0 : 300, 0, sceneProgress) + Math.sin(sceneProgress * Math.PI) * -18;
-      cookieGroup.position.y = lerp(mobile ? -360 : -240, mobile ? -250 : -120, sceneProgress);
+      // Keep the back face above both rows of callouts on a narrow screen.
+      cookieGroup.position.y = lerp(mobile ? -360 : -240, mobile ? -88 : -120, sceneProgress);
       cookieGroup.position.z = 0;
       cookieGroup.rotation.y = sceneProgress * Math.PI;
       cookieGroup.rotation.z = lerp(-.07, .17, sceneProgress);
-      cookieGroup.scale.setScalar(lerp(mobile ? .78 : .9, mobile ? .7 : .84, sceneProgress));
+      var size = lerp(mobile ? .78 : .9, mobile ? .7 : .84, sceneProgress);
+      var widthRatio = window.innerWidth / Math.max(1, window.innerHeight);
+      if (mobile) size = Math.min(size, widthRatio * 1.78);
+      else if (widthRatio < 1.32) {
+        // Keep the cookie on screen in portrait tablets and split-screen windows.
+        var shrink = Math.min(1, widthRatio / 1.32);
+        size *= shrink;
+        cookieGroup.position.x *= shrink;
+        cookieGroup.position.y += 170 * (1 - shrink);
+      }
+      cookieGroup.scale.setScalar(size);
     }
     if (renderer && scene && camera) { renderer.render(scene, camera); }
-    frameId = window.requestAnimationFrame(render);
+    if (!reducedMotion && Math.abs(target-progress) > .00015) scheduleFrame();
   }
 
-  window.addEventListener('scroll', updateTarget, { passive: true });
-  window.addEventListener('resize', function () { updateLayout(); updateTarget(); }, { passive: true });
+  window.addEventListener('scroll', function () { updateTarget(); scheduleFrame(); }, { passive: true });
+  window.addEventListener('resize', function () { updateLayout(); updateTarget(); scheduleFrame(); }, { passive: true });
   updateLayout();
   updateTarget();
+  showFallback();
+  canvas.addEventListener('webglcontextlost', function () { canvas.hidden = true; showFallback(); });
+  canvas.addEventListener('webglcontextrestored', function () {
+    if (modelReady) { canvas.hidden = false; hideFallback(); scheduleFrame(); }
+  });
   initThree();
   if (reducedMotion) { setStaticState(); }
-  frameId = window.requestAnimationFrame(render);
-  window.addEventListener('pagehide', function () { window.cancelAnimationFrame(frameId); }, { once: true });
+  scheduleFrame();
+  window.addEventListener('pagehide', function () { window.cancelAnimationFrame(frameId); frameId = 0; });
+  window.addEventListener('pageshow', function () { updateTarget(); scheduleFrame(); });
 }());

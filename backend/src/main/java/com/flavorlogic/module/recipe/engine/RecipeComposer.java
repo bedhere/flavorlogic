@@ -262,6 +262,10 @@ public class RecipeComposer {
                     compoundSkipped.add(card.getKnowledgeCode());
                     continue;
                 }
+                if (!"%".equals(card.getAmountUnit())) {
+                    result.getWarnings().add("「" + card.getKnowledgeCode() + "」缺少可换算的质量百分比，未自动加入。");
+                    continue;
+                }
                 if (card.getAmountMin() == null || card.getAmountMax() == null) {
                     rangeMissing.add(card.getKnowledgeCode());
                     continue;
@@ -365,7 +369,7 @@ public class RecipeComposer {
         adjustment.setCandidate(card.getCandidateIngredient());
         adjustment.setActionType(card.getDirection());
         adjustment.setAmount(normalizeAmount(amount));
-        adjustment.setUnit(TextUtil.defaultIfBlank(candidate.getDefaultUnit(), DEFAULT_UNIT));
+        adjustment.setUnit(DEFAULT_UNIT);
         adjustment.setReferenceRange(card.referenceRangeText());
         adjustment.setReason("该维度需要" + (needAdd ? "提高" : "降低") + " "
                 + gap.abs().setScale(1, RoundingMode.HALF_UP) + "（基准 "
@@ -541,7 +545,7 @@ public class RecipeComposer {
         item.setIngredientName(ingredient.getName());
         item.setIngredientCategory(ingredient.getCategory());
         item.setAmount(amount);
-        item.setUnit(TextUtil.defaultIfBlank(ingredient.getDefaultUnit(), DEFAULT_UNIT));
+        item.setUnit(DEFAULT_UNIT);
         item.setAttributeAvailable(Boolean.TRUE);
         Map<String, BigDecimal> attributes = new LinkedHashMap<>();
         for (String dimension : FlavorDimensions.ALL) {

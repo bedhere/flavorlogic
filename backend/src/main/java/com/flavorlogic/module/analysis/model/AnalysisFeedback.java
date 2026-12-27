@@ -24,6 +24,7 @@ public class AnalysisFeedback implements Serializable {
     private Integer rating;
     private String comment;
     private String trialResult;
+    public String batchCode;
     private String createdAt;
     private String updatedAt;
 

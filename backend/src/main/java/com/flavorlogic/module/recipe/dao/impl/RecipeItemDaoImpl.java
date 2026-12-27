@@ -24,7 +24,7 @@ public class RecipeItemDaoImpl implements RecipeItemDao {
     private static final String COLUMNS = "ri.id, ri.recipe_id, ri.ingredient_id, ri.ingredient_name, "
             + "ri.amount, ri.unit, ri.cost_per_unit, ri.sort_no, ri.created_at, ri.updated_at, "
             + "i.category AS ingredient_category, "
-            + "CASE WHEN i.id IS NULL THEN 0 ELSE 1 END AS attribute_available";
+            + "CASE WHEN i.id IS NULL OR i.status <> 1 THEN 0 ELSE 1 END AS attribute_available";
 
     /** 默认用量单位，与建表语句的 DEFAULT 'g' 保持一致。 */
     private static final String DEFAULT_UNIT = "g";

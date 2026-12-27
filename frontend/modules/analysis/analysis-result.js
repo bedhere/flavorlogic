@@ -5,7 +5,7 @@
    说明：八维维度编码 sweet/salty/sour/bitter/umami/spicy/numbing/fat_aroma
         由后端 FlavorDimensions 固定，前端展示顺序不可调整。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 八维固定顺序：甜 / 咸 / 酸 / 苦 / 鲜 / 辣 / 麻 / 脂香 */
@@ -82,6 +82,8 @@
     var blocks = [
       hero(task),
       notices(task),
+      FL.report.metrics(task),
+      task.status === 'COMPLETED' ? '<div id="taskAssistant" class="no-print"></div>' : '',
       gauges(task),
       scorePanel(task),
       radarPanel(task),
@@ -94,6 +96,8 @@
     ].filter(function (block) { return !!block; });
     $('#pageBody').html(blocks.join(''));
     // DOM 已插入再进行绘制，保证 canvas 容器有可用宽度
+    if ($('#taskAssistant').length) FL.assistant.mount('#taskAssistant', {taskId:task.id,compact:true});
+    if (location.hash === '#feedbackPanel' && $('#feedbackPanel').length) $('#feedbackPanel')[0].scrollIntoView();
     bindRadarToggle();
     drawRadar();
     drawDiffBars();
@@ -108,6 +112,10 @@
     if (data.recipeName) {
       tags += '<span class="tag">基准配方：' + FL.escape(data.recipeName) + '</span>';
     }
+    if (data.parentTaskId) {
+      tags += '<a class="tag" href="analysis-result.html?taskId=' + encodeURIComponent(data.parentTaskId) +
+        '">上版试产 #' + FL.escape(data.parentTaskId) + ' ↗</a>';
+    }
     if (data.targetRegion) {
       tags += '<span class="tag">目标区域：' + FL.escape(data.targetRegion) + '</span>';
     }
@@ -117,7 +125,7 @@
     }
 
     var actions = '<button class="secondary-btn" type="button" id="printBtn">打印结果</button>' +
-      '<a class="secondary-btn" href="' + FL.ctx + '/modules/analysis/analysis-history.html">返回历史</a>';
+      (data.status === 'COMPLETED' ? '<a class="secondary-btn" href="#feedbackPanel">试产记录 ↓</a>' : '');
     if (data.recipeId) {
       // 带上 fromTask：分析页会载入该任务的「目标方案快照」作为新分析起点，
       // 这样上次做的用量调整与食材替换不会丢失
@@ -187,7 +195,7 @@
       : '基准 ' + numberText(baselineCount) + ' 项 / 目标 ' + numberText(targetCount) + ' 项';
 
     return '<div class="gauge-row" style="margin-top:18px">' +
-      gauge('结果置信度', percentText(confidence), confidence, '由食材属性完整度与规则命中情况综合得出') +
+      gauge('分析参考分', numberText(confidence), confidence, '综合食材属性完整度与规则命中情况，不能代表通过概率') +
       gauge('数据完整度', percentText(completeness), completeness, '具备八维风味属性的食材用量占比') +
       '<div class="gauge">' +
       '<span class="label">参与计算配料数</span>' +
@@ -593,7 +601,11 @@
   /* ---------------- H. 试产反馈 ---------------- */
 
   function feedbackPanel(data) {
+    if (data.status !== 'COMPLETED') return '';
     var feedback = data.feedback || null;
+    var ledger = FL.report.ledger(data);
+    if (data.iteration) return panel('试产记录与下一版', '', ledger, false, 'id="feedbackPanel"');
+    var alreadyTried = !!(data.trials || []).length;
     var updatedAt = feedback ? (feedback.updatedAt || feedback.createdAt) : null;
     var extra = '<span class="tag">' + (updatedAt ? '最近提交 ' + FL.escape(FL.fmtDate(updatedAt)) : '尚未提交') + '</span>';
 
@@ -601,8 +613,9 @@
       ? String(feedback.helpful) : '';
     var rating = feedback && feedback.rating !== null && feedback.rating !== undefined
       ? String(feedback.rating) : '';
-    var trialResult = feedback && feedback.trialResult ? String(feedback.trialResult) : '';
-    var comment = feedback && feedback.comment ? String(feedback.comment) : '';
+    var trialResult = !alreadyTried && feedback && feedback.trialResult ? String(feedback.trialResult) : '';
+    var comment = !alreadyTried && feedback && feedback.comment ? String(feedback.comment) : '';
+    if (alreadyTried) rating = '';
 
     var ratingOptions = '<option value="">未评分</option>';
     for (var score = 1; score <= 5; score++) {
@@ -614,8 +627,8 @@
         (trialResult === item.value ? ' selected' : '') + '>' + FL.escape(item.text) + '</option>';
     }).join('');
 
-    var body = '<div class="form-grid">' +
-      '<div class="field">' +
+    var body = ledger + '<div class="no-print"><h4 class="trial-title">登记' + (alreadyTried ? '下一批试产' : '反馈或试产') + '</h4>' +
+      '<div class="form-grid"><div class="field">' +
       '<label>本结果是否有帮助</label>' +
       '<div class="check"><input type="radio" name="helpful" id="helpfulYes" value="1"' +
       (helpful === '1' ? ' checked' : '') + ' /><label for="helpfulYes">有帮助</label></div>' +
@@ -626,15 +639,17 @@
       '<select id="rating">' + ratingOptions + '</select></div>' +
       '<div class="field"><label for="trialResult">试产结果</label>' +
       '<select id="trialResult">' + trialOptions + '</select></div>' +
+      '<div class="field"><label for="batchCode">批号（实际试产时填写）</label>' +
+      '<input id="batchCode" maxlength="64" placeholder="如 LEMON-01" /></div>' +
       '<div class="field span-2"><label for="comment">文字反馈<span class="hint">最多 1000 字</span></label>' +
       '<textarea id="comment" maxlength="1000" placeholder="记录试产表现、风味偏差与需要复盘的细节…">' +
       FL.escape(comment) + '</textarea></div>' +
       '</div>' +
       '<div class="form-actions">' +
       '<button class="primary-btn" type="button" id="feedbackBtn">提交反馈</button>' +
-      '</div>';
+      '</div></div>';
 
-    return panel('试产反馈', extra, body, false, 'id="feedbackPanel"');
+    return panel('试产记录与下一版', extra, body, false, 'id="feedbackPanel"');
   }
 
   /* ---------------- I. 事件 ---------------- */
@@ -642,12 +657,45 @@
   function bindEvents() {
     var $body = $('#pageBody');
     // I. 打印（打印样式已在 pages.css 中定义）
-    $body.on('click', '#printBtn', function () { window.print(); });
+    $body.on('click', '#printBtn', function () {
+      var $closed = $('.rd-summary details:not([open])').prop('open',true);
+      window.print();
+      $closed.prop('open',false);
+    });
+    $body.on('click', '#saveCsv', function () { FL.report.download(task); });
+    $body.on('click', '[data-decision]', createIteration);
     $body.on('click', '#feedbackBtn', submitFeedback);
-    $(window).on('resize', function () {
+    $(window).on('resize.flPage', function () {
       if (!radarOptions) { return; }
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(drawRadar, 180);
+    });
+  }
+
+  function refreshTrials() {
+    return FL.analysisApi.getAnalysisById(encodeURIComponent(taskId)).then(function (latest) {
+      task = latest;
+      $('#feedbackPanel').replaceWith(feedbackPanel(task));
+      $('#feedbackPanel')[0].scrollIntoView();
+    })['catch'](function () {
+      FL.toast('记录已保存，刷新页面即可查看。','warn');
+    });
+  }
+
+  function createIteration() {
+    var decision = $(this).attr('data-decision'), name = $('#nextName').val().trim();
+    if (!name) { $('#nextName').focus(); FL.toast('请填写新配方名称','warn'); return; }
+    FL.confirm('将按这次分析保存的目标用量和价格建立「' + name + '」。确认后试产记录归档，原配方保持不变。',
+      {title:decision === 'ADOPT' ? '采纳已验证方案' : '另存方案继续改进',okText:'确认生成'}).then(function (yes) {
+      if (!yes) return;
+      $('#feedbackPanel button').prop('disabled', true);
+      FL.analysisApi.iterate(task.id, {name:name,decision:decision}).then(function () {
+        FL.toast('已创建新配方，可从试产记录打开。','success');
+        return refreshTrials();
+      })['catch'](function(err) {
+        FL.toast(err.message || '生成下一版失败','error');
+        $('#feedbackPanel button').prop('disabled',false);
+      });
     });
   }
 
@@ -658,7 +706,14 @@
     var helpfulValue = $('input[name="helpful"]:checked').val();
     var ratingValue = $.trim($('#rating').val() || '');
     var trialValue = $.trim($('#trialResult').val() || '');
+    var batchCode = $('#batchCode').val().trim();
+    var tried = trialValue && trialValue !== 'NOT_TRIED';
+    if (tried && !batchCode) { $('#batchCode').focus(); FL.toast('实际试产请填写本次批号','warn'); return; }
+    if (!tried && (batchCode || (task.trials || []).length)) {
+      $('#trialResult').focus(); FL.toast('请选择这次试产的实际结果','warn'); return;
+    }
     var payload = {
+      batchCode: batchCode || null,
       helpful: helpfulValue === undefined || helpfulValue === '' ? null : Number(helpfulValue),
       rating: ratingValue === '' ? null : Number(ratingValue),
       comment: $.trim($('#comment').val() || ''),
@@ -666,10 +721,9 @@
     };
 
     $btn.prop('disabled', true).text('提交中…');
-    FL.analysisApi.saveFeedback('' + encodeURIComponent(taskId) + '/feedback', payload).then(function (feedback) {
-      task.feedback = feedback || null;
-      $('#feedbackPanel').replaceWith(feedbackPanel(task));
-      FL.toast('试产反馈已保存，将用于后续规则校准。', 'ok', '提交成功');
+    FL.analysisApi.saveFeedback('' + encodeURIComponent(taskId) + '/feedback', payload).then(function () {
+      FL.toast(tried ? '已记录批次 ' + batchCode : '反馈已保存', 'success', '提交成功');
+      return refreshTrials();
     })['catch'](function (err) {
       $btn.prop('disabled', false).text('提交反馈');
       FL.toast(err.message || '反馈提交失败，请稍后重试。', 'error', '提交未完成');
@@ -719,4 +773,4 @@
     }
     return DIMENSIONS.length;
   }
-}(window.jQuery, window.FL));
+});

@@ -1,5 +1,5 @@
 /* 管理后台 · 证据声明与食材属性版本 */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   var selectedClaims = {};
@@ -60,19 +60,19 @@
     $('#claimCreateBtn').on('click', createClaim);
     $('#attrCreateBtn').on('click', createAttribute);
     $('#linkCreateBtn').on('click', createLink);
-    $(document).on('change', '#claimSelectAll', toggleAllClaims);
-    $(document).on('change', '#claimListRegion [data-action="select-claim"]', toggleClaim);
-    $(document).on('click', '#claimListRegion [data-action="bulk-approve-claims"]', bulkApproveClaims);
-    $(document).on('click', '#claimListRegion [data-action="claim-review"]', function () {
+    $(document).on('change.flPage', '#claimSelectAll', toggleAllClaims);
+    $(document).on('change.flPage', '#claimListRegion [data-action="select-claim"]', toggleClaim);
+    $(document).on('click.flPage', '#claimListRegion [data-action="bulk-approve-claims"]', bulkApproveClaims);
+    $(document).on('click.flPage', '#claimListRegion [data-action="claim-review"]', function () {
       reviewClaim($(this).data('id'), $(this).data('status'));
     });
-    $(document).on('click', '#attrListRegion [data-action="attr-review"]', function () {
+    $(document).on('click.flPage', '#attrListRegion [data-action="attr-review"]', function () {
       reviewAttribute($(this).data('id'), $(this).data('status'));
     });
-    $(document).on('click', '#attrListRegion [data-action="attr-apply"]', function () {
+    $(document).on('click.flPage', '#attrListRegion [data-action="attr-apply"]', function () {
       applyAttribute($(this).data('id'));
     });
-    $(document).on('click', '#linkListRegion [data-action="unlink-evidence"]', function () {
+    $(document).on('click.flPage', '#linkListRegion [data-action="unlink-evidence"]', function () {
       unlinkEvidence($(this).data('id'));
     });
   }
@@ -280,4 +280,4 @@
   function loadError(selector, title) {
     return function (err) { $(selector).html(FL.empty(title, err.message || '请稍后重试。')); };
   }
-})(jQuery, window.FL);
+});

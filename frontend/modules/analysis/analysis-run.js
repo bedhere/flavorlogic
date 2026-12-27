@@ -22,11 +22,11 @@
    .ingredient-select 是被隐藏的原生 select，仍然是唯一数据源；行内食材状态
    变化后由 syncRow() 调用 FL.ingredientPicker.sync($tr) 回填搜索框显示。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
-  /** 用量单位候选（演示口径，与后端 recipe_item.unit 一致） */
-  var UNITS = ['g', 'ml', '个', '片'];
+  /** 用量单位候选（统一折算为克保存） */
+  var UNITS = ['g', 'kg', 'mg'];
 
   /** 八维风味维度：接口字段名 → 中文名，顺序与后端 FlavorDimensions.ALL 一致 */
   var ATTRS = [
@@ -34,14 +34,13 @@
     ['umami', '鲜'], ['spicy', '辣'], ['numbing', '麻'], ['fatAroma', '脂香']
   ];
 
-  /** 用量区间与后端 ValidationUtil.requireDecimal 的校验区间保持一致 */
-  var AMOUNT_MIN = 0.001;
-  var AMOUNT_MAX = 999999.999;
 
   /** 基准配方下拉的拉取条数：课设规模下一次拉全，避免用户还要翻页找配方 */
   var RECIPE_PAGE_SIZE = 50;
 
   var state = {
+    loadedRecipe: null,
+    importSeq: 0,
     recipeId: null,          // 当前基准配方编号
     fromTaskId: null,        // 「基于此配方再分析」的来源任务编号
     fromTask: null,          // 来源任务详情（目标方案起点）
@@ -89,24 +88,70 @@
       applyRegions(results[1]);
       state.recipes = (results[2] && results[2].list) || [];
       state.fromTask = results[3] || null;
+      if (state.fromTask) state.recipeId = String(state.fromTask.recipeId || '');
+      else if (!state.recipeId && state.recipes.length) state.recipeId = String(state.recipes[0].id);
       if (!state.recipeId) {
-        // 未指定基准配方时默认选中最近修改的一份；其余情况交给后续校验（可能已被删除）
-        state.recipeId = state.recipes.length ? String(state.recipes[0].id) : null;
+        renderPage();
+        if (state.fromTask) FL.toast('原始配方已删除，无法重新分析','warn');
+        return;
       }
-      renderPage();
-      if (state.fromTask) {
-        if (state.fromTask.recipeId) { state.recipeId = String(state.fromTask.recipeId); }
-        applyTaskAsStart(state.fromTask);
-        return null;
-      }
-      // 基准配方已经选好 → 一键导入（载入该配方明细到目标方案表格）
-      if (state.recipeId) {
-        return importBaseline({ confirm: false, silent: true });
-      }
-      return null;
+      return FL.analysisApi.getRecipesById(encodeURIComponent(state.recipeId)).then(function (recipe) {
+        if (!findRecipe(state.recipeId)) state.recipes.unshift(recipe);
+        renderPage();
+        fillTargetFromRecipe(recipe);
+        syncBaseControls();
+        if (state.fromTask) applyTaskAsStart(state.fromTask);
+        else if (FL.query('candidate')) loadCandidate(recipe);
+        else if (FL.batch.example) loadExample(recipe);
+      });
     })['catch'](function (err) {
       $('#pageBody').html(FL.empty('页面数据加载失败', err.message || '请稍后重试') + retryBlock());
     });
+  }
+
+  function loadExample(recipe) {
+    var items = recipe.items || [];
+    var example = FL.batch.ingredients(state.ingredients);
+    if (items.length !== 3 || !example.every(function (ref) {
+      return items.some(function (item) {
+        return item.ingredientName === ref.ingredientName && item.amount === ref.amount && item.unit === 'g';
+      });
+    })) {
+      $('#targetStartNotice').text('原配方已更改，请按实际需要调整下方目标用量。');
+      return;
+    }
+    var grams = FL.batch.example;
+    $('#targetBody .item-row').each(function () {
+      var name = $(this).find('.ingredient-name').val();
+      if (name === '白砂糖' || name === '饮用水') $(this).find('.amount-input').val(name === '白砂糖' ? grams : (980 - grams));
+    });
+    $('#goalType').val('REDUCE_SUGAR');
+    $('#healthGoal').val('LOW_SUGAR');
+    $('#costLimit').val('1.80');
+    $('#adjustNote').val('白砂糖从 80 g 调到 ' + grams + ' g，用水补足 1 kg。');
+    $('#targetStartNotice').html('<div class="rd-callout">第 2 步 · ' + FL.escape($('#adjustNote').val()) +
+      ' 示例预算为 1.80 元。核对目标后点「提交分析」。</div>');
+    updateTargetStats();
+  }
+
+  function loadCandidate(recipe) {
+    var key = 'fl-candidate-' + FL.user.id + '-' + recipe.id;
+    try {
+      var data = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if (!data || recipe.versionNo !== data.versionNo || Date.now() - data.createdAt > 900000) throw new Error();
+      $('#targetBody').empty();
+      data.items.forEach(appendTargetRow);
+      $('#goalType').val(data.goalType);
+      $('#regionProfileId').val(data.regionProfileId || '');
+      $('#allergens').val(data.allergens);
+      updateRegionHint();
+      updateTargetStats();
+      $('#targetStartNotice').html('<div class="rd-callout">已带入生成的候选方案。请核对投料与新增原料的单价，确认后提交。</div>');
+    } catch (_) {
+      fillTargetFromRecipe(recipe);
+      $('#targetStartNotice').html('<div class="notice">候选方案已失效，当前显示原配方。请重新生成，或在这里手动调整。</div>');
+    }
   }
 
   function retryBlock() {
@@ -244,7 +289,12 @@
       : Promise.resolve(true);
     return confirmed.then(function (ok) {
       if (!ok) { return false; }
+      var seq = ++state.importSeq;
+      $('#submitBtn').prop('disabled', true);
       return FL.analysisApi.getRecipesById('' + encodeURIComponent(recipeId)).then(function (recipe) {
+        if (seq !== state.importSeq || String(recipeId) !== String(state.recipeId)) return false;
+        $('#submitBtn').prop('disabled', state.submitting);
+        $('#targetStartNotice').empty();
         fillTargetFromRecipe(recipe);
         syncBaseControls();
         if (!opts.silent) {
@@ -252,6 +302,10 @@
         }
         return true;
       })['catch'](function (err) {
+        if (seq !== state.importSeq) return false;
+        $('#submitBtn').prop('disabled', state.submitting);
+        state.recipeId = state.loadedRecipe && String(state.loadedRecipe.id);
+        syncBaseControls();
         FL.toast(err.message || '基准配方载入失败，请稍后重试', 'error', '导入未完成');
         return false;
       });
@@ -260,6 +314,9 @@
 
   /** 目标方案按基准配方的配料明细重新生成（一行对一行） */
   function fillTargetFromRecipe(recipe) {
+    state.loadedRecipe = recipe;
+    var entry = findRecipe(recipe.id);
+    if (entry) entry.versionNo = recipe.versionNo;
     var $targetBody = $('#targetBody');
     if (!$targetBody.length) { return; }
     var items = (recipe && recipe.items) || [];
@@ -269,7 +326,7 @@
         ingredientId: item.ingredientId,
         ingredientName: item.ingredientName,
         amount: item.amount,
-        unit: item.unit
+        costPerUnit: item.costPerUnit, unit: item.unit
       });
     });
     if (!$targetBody.find('.item-row').length) { appendTargetRow(null); }
@@ -297,7 +354,7 @@
           ingredientId: item.ingredientId,
           ingredientName: item.ingredientName,
           amount: item.amount,
-          unit: item.unit
+          costPerUnit: item.costPerUnit, unit: item.unit
         });
       });
       updateTargetStats();
@@ -335,7 +392,7 @@
     $('#targetStartNotice').html(
       '<div class="notice" style="margin-top:12px;border-left-color:var(--blue)">' +
       '已载入任务 <strong>#' + FL.escape(String(task.id || '')) + '</strong>「' +
-      FL.escape(task.taskName || '') + '」的<strong>目标方案</strong>作为本次起点（不是基准配方），' +
+      FL.escape(task.taskName || '') + '」的<strong>目标方案</strong>作为本次起点。本次按最新基准 V' + FL.escape(state.loadedRecipe.versionNo) + ' 对比，' +
       '可直接继续调整用量或替换食材后再次分析；点「重新导入」可回到基准配方。</div>');
     syncBaseControls();
   }
@@ -367,9 +424,9 @@
       '    <span class="error"></span>' +
       '  </div>' +
       '  <div class="field">' +
-      '    <label for="costLimit">成本上限（元/份）</label>' +
+      '    <label for="costLimit">成本上限（元/批）</label>' +
       '    <input type="number" id="costLimit" min="0" step="0.01" placeholder="留空表示不限制" />' +
-      '    <span class="hint">演示口径，用于在建议中标注超限风险</span>' +
+      '    <span class="hint">按本批目标净重核算原料，不含加工和包装</span>' +
       '    <span class="error"></span>' +
       '  </div>' +
       '  <div class="field">' +
@@ -386,7 +443,7 @@
       '  <div class="field">' +
       '    <label for="allergens">过敏原 / 禁用原料</label>' +
       '    <input type="text" id="allergens" maxlength="200" autocomplete="off" placeholder="多个用逗号分隔，例如：花生, 芝麻" />' +
-      '    <span class="hint">与建议中的原料名称做包含匹配，命中的替换方案会被过滤</span>' +
+      '    <span class="hint">仅匹配原料名称。复配成分、过敏原与交叉接触需另行审核</span>' +
       '    <span class="error"></span>' +
       '  </div>' +
       '  <div class="field span-2">' +
@@ -396,11 +453,12 @@
       '    <span class="error"></span>' +
       '  </div>' +
       '</div>' +
-      '<div class="table-wrap" style="margin-top:18px"><table>' +
+      '<div class="table-wrap batch-table" style="margin-top:18px"><table>' +
+      '<caption class="batch-note">所有用量按净重换算成克。单价统一填每千克采购价，留空表示未知，填 0 表示免费。</caption>' +
       '<thead><tr>' +
-      '<th>目标食材（含八维风味属性摘要）</th>' +
+      '<th>目标食材（风味参考值）</th>' +
       '<th style="width:140px">用量</th>' +
-      '<th style="width:110px">单位</th>' +
+      '<th style="width:92px">单位</th><th style="width:138px">单价（元/kg）</th>' +
       '<th style="width:90px">操作</th>' +
       '</tr></thead>' +
       '<tbody id="targetBody"></tbody>' +
@@ -415,7 +473,7 @@
       '    <button type="button" class="primary-btn" id="submitBtn">提交分析</button>' +
       '  </span>' +
       '</div>' +
-      '<div class="notice" style="margin-top:16px">本页与结果页中的风味数值均为课设演示用相对评分（0-100），' +
+      '<div class="notice" style="margin-top:16px">风味按净重加权，部分属性来自预设值。相对评分（0–100）' +
       '用于打样前的方向性参考，不等同于实验室检测或感官评价结论。</div>';
     return panel('分析设置与目标方案',
       '<a class="link-btn" href="' + FL.ctx + '/modules/analysis/analysis-history.html">分析历史 →</a>',
@@ -487,7 +545,7 @@
       /* 可搜索下拉：搜索框负责交互，隐藏的 .ingredient-select 负责存值，
          两者由 js/components/fl-ingredient-picker.js 与 syncRow() 保持同步 */
       '<div class="ing-picker">' +
-      '<input type="text" class="table-inline-input ing-search" placeholder="输入食材名筛选" autocomplete="off" spellcheck="false" />' +
+      '<input type="text" aria-label="食材名称" class="table-inline-input ing-search" placeholder="输入食材名筛选" autocomplete="off" spellcheck="false" />' +
       '<button type="button" class="ing-toggle" tabindex="-1" aria-label="展开食材列表">▼</button>' +
       '<select class="ingredient-select" tabindex="-1" aria-hidden="true">' +
       (state.ingredientOptionsHtml || '<option value="">请选择食材</option>') +
@@ -496,8 +554,9 @@
       '<input type="hidden" class="ingredient-name" value="" />' +
       '<div class="attr-hint" style="color:var(--muted);font-size:11px;line-height:1.6;margin-top:5px">未选择食材</div>' +
       '</td>' +
-      '<td><input type="number" class="table-inline-input num amount-input" min="' + AMOUNT_MIN + '" max="' + AMOUNT_MAX + '" step="0.1" value="100" /></td>' +
-      '<td><select class="table-inline-input unit-select">' + unitOptions() + '</select></td>' +
+      '<td><input type="number" class="table-inline-input num amount-input" min="0" aria-label="净重" step="any" value="100" /></td>' +
+      '<td><select aria-label="净重单位" class="table-inline-input unit-select">' + unitOptions() + '</select></td>' +
+      FL.batch.priceCell +
       '<td class="row-actions"><button type="button" class="link-btn danger remove-btn">移除</button></td>' +
       '</tr>';
   }
@@ -516,6 +575,7 @@
       var amount = (item.amount === null || item.amount === undefined || item.amount === '') ? '100' : item.amount;
       $tr.find('.amount-input').val(amount);
       setRowUnit($tr, item.unit);
+      FL.batch.setPrice($tr, item);
     }
     syncRow($tr, false);
     return $tr;
@@ -606,7 +666,7 @@
    */
   function collectTargetItems() {
     var items = [];
-    var seen = {};
+    var seen = Object.create(null);
     var error = null;
     var $errorRow = null;
     $('#targetBody').find('.item-row').each(function () {
@@ -615,8 +675,6 @@
       var index = $tr.index() + 1;
       var id = $.trim($tr.find('.ingredient-select').val() || '');
       var name = $.trim($tr.find('.ingredient-name').val() || '');
-      var amountText = $.trim($tr.find('.amount-input').val() || '');
-      var unit = $.trim($tr.find('.unit-select').val() || 'g');
       if (!id || !name) {
         error = '第 ' + index + ' 项还没有选择食材';
         $errorRow = $tr;
@@ -627,19 +685,14 @@
         $errorRow = $tr;
         return;
       }
-      var amount = Number(amountText);
-      if (!amountText || isNaN(amount) || amount < AMOUNT_MIN || amount > AMOUNT_MAX) {
-        error = '第 ' + index + ' 项「' + name + '」的用量需在 ' + AMOUNT_MIN + ' ~ ' + AMOUNT_MAX + ' 之间';
+      var data = FL.batch.collect($tr);
+      if (data.error || !state.ingredientMap[id]) {
+        error = '第 ' + index + ' 项「' + name + '」' + (data.error || '已停用，请重新选择');
         $errorRow = $tr;
         return;
       }
       seen[name] = true;
-      items.push({
-        ingredientId: Number(id),
-        ingredientName: name,
-        amount: amount,
-        unit: unit || 'g'
-      });
+      items.push($.extend({ingredientId:Number(id), ingredientName:name}, data));
     });
     return { items: items, error: error, $tr: $errorRow };
   }
@@ -650,36 +703,15 @@
     if (el) { el.focus(); }
   }
 
-  function collectStats($tbody) {
-    var count = 0;
-    var total = 0;
-    var missing = 0;
-    $tbody.find('.item-row').each(function () {
-      var $tr = $(this);
-      var id = $.trim($tr.find('.ingredient-select').val() || '');
-      if (!id) { return; }
-      count++;
-      var amount = Number($tr.find('.amount-input').val());
-      if (!isNaN(amount) && amount > 0) { total += amount; }
-      if (!state.ingredientMap[id]) { missing++; }
-    });
-    return { count: count, total: total, missing: missing };
-  }
-
   function updateTargetStats() {
-    var stats = collectStats($('#targetBody'));
-    var text = '目标方案 ' + stats.count + ' 项 · 总用量 ' + FL.fmtNumber(stats.total, 2);
-    if (stats.missing > 0) {
-      text += ' · 其中 ' + stats.missing + ' 项食材已不在启用食材库中，分析时不会参与加权';
-    }
-    $('#targetStats').text(text);
+    $('#targetStats').text(FL.batch.describe($('#targetBody'), state.ingredientMap));
   }
 
   /* ---------------- 提交分析 ---------------- */
 
   function submitAnalysis() {
     if (state.submitting) { return; }
-    if (!state.recipeId) {
+    if (!state.recipeId || !state.loadedRecipe || String(state.loadedRecipe.id) !== String(state.recipeId)) {
       FL.toast('请先在上方选择一份基准配方，再提交分析', 'warn', '无法分析');
       return;
     }
@@ -708,6 +740,7 @@
     var payload = {
       taskName: $.trim($('#taskName').val() || '') || null,
       recipeId: Number(state.recipeId),
+      recipeVersion: state.loadedRecipe.versionNo,
       goalType: $('#goalType').val() || 'GENERAL',
       regionProfileId: regionId ? Number(regionId) : null,
       targetItems: target.items,
@@ -774,11 +807,11 @@
     $body.on('change', '#baseRecipe', function () {
       var value = $.trim($(this).val() || '');
       if (!value) {
-        state.recipeId = null;
+        state.recipeId = state.loadedRecipe ? String(state.loadedRecipe.id) : null;
         syncBaseControls();
         return;
       }
-      var previous = state.recipeId;
+      var previous = state.loadedRecipe ? String(state.loadedRecipe.id) : null;
       state.recipeId = value;
       syncBaseControls();
       // 已经调整过目标方案时先确认，避免误切基准配方丢失调整
@@ -834,12 +867,13 @@
         FL.toast('「' + name + '」已经在本表中，请调整用量或先移除重复行', 'warn', '食材重复');
         return;
       }
+      $tr.find('.price-input').val('');
       syncRow($tr, true);
       updateTargetStats();
     });
 
     // 用量变化即时刷新底部统计
-    $body.on('input change', '#targetBody .amount-input', function () {
+    $body.on('input change', '#targetBody .amount-input, .price-input, .unit-select', function () {
       updateTargetStats();
     });
 
@@ -851,4 +885,4 @@
       $('#submitErrorHost').empty();
     });
   }
-}(window.jQuery, window.FL));
+});

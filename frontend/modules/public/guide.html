@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="app-root" content="../../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>使用教程 · 食之有理 FlavorLogic</title>
+  <link rel="stylesheet" href="../../shared/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="../../shared/styles/app.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/pages.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/research.css?v=31" />
+</head>
+<body>
+<script>if(new URL(location.href).searchParams.has('example'))document.documentElement.classList.add('loading-example');</script>
+<div class="rd-guide">
+  <header class="guide-top">
+    <a class="brand" href="../../"><span class="brand-mark"></span>食之有理 <span>FlavorLogic</span></a>
+    <div class="theme-standalone"><button class="icon-btn" data-mode type="button" aria-label="切换亮暗模式">☼</button><a class="secondary-btn" href="../dashboard/dashboard.html">进入工作台</a></div>
+  </header>
+  <main>
+    <div class="guide-title">
+      <h1>第一次做配方对比</h1>
+      <p>试一杯柠檬饮。把糖减一点，用水补足到 1 千克，看看甜度和成本怎么变。</p>
+    </div>
+    <div class="guide-demo">
+      <div class="guide-lab">
+        <svg viewBox="0 0 335 235" role="img" aria-label="一千克柠檬饮试样和称量杯">
+          <defs>
+            <linearGradient id="lemonade" x2="0.3" y2="1"><stop stop-color="#faf4b2"/><stop offset="1" stop-color="#d8cc5c"/></linearGradient>
+            <clipPath id="glass"><path d="M88 42 H220 L211 184 Q210 200 195 200 H117 Q101 200 100 184 Z"/></clipPath>
+            <pattern id="grid" width="21" height="21" patternUnits="userSpaceOnUse"><path d="M21 0H0V21" fill="none" stroke="#c4e6ce" stroke-opacity=".12"/></pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)"/>
+          <ellipse cx="162" cy="204" rx="92" ry="11" fill="#0a3024" opacity=".56"/>
+          <path d="M219 63 Q267 54 258 100 Q253 135 215 151" stroke="#dff5de" stroke-width="5" fill="none" opacity=".76"/>
+          <g clip-path="url(#glass)">
+            <path d="M80 81 Q114 73 155 80 T235 80 V210 H80Z" fill="url(#lemonade)"/>
+            <path d="M88 40 L104 209 H125 L113 40Z" fill="white" opacity=".24"/>
+            <g id="lemonSlice" transform="translate(182 127) rotate(-19)">
+              <circle r="37" fill="#fff8bd" stroke="#f4bd37" stroke-width="6"/>
+              <circle r="29" fill="#f9d353"/>
+              <path d="M-30 0H30 M0 -30V30 M-21 -21L21 21 M21 -21L-21 21" stroke="#fff9c6" stroke-width="3"/>
+              <circle r="4" fill="#fff9c6"/>
+            </g>
+            <path d="M96 80h33m-32 12h16m-15 12h16m-15 12h16m-15 12h31m-30 12h16m-15 12h16m-15 12h16m-15 12h28" fill="none" stroke="#385f40" stroke-width="2"/>
+            <g fill="#fffbc5"><circle cx="147" cy="104" r="3"/><circle cx="158" cy="93" r="1.8"/><circle cx="132" cy="161" r="2"/><circle cx="170" cy="179" r="2.5"/></g>
+          </g>
+          <path d="M73 40 H221 L211 184 Q210 200 195 200 H117 Q101 200 100 184 L89 58Z" fill="none" stroke="#f9ffe9" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M135 80H49" stroke="#eef7df" stroke-dasharray="3 4"/>
+          <text x="21" y="66" fill="#eef7df" font-size="14">1 000 g</text>
+          <path d="M178 47 Q181 12 225 11 Q213 46 178 47 M178 47 Q141 48 134 22 Q165 17 178 47" fill="#8ac894"/>
+          <path d="M146 26Q179 44 181 56M178 47L214 19" stroke="#32764e" fill="none" stroke-width="2"/>
+        </svg>
+        <div class="guide-live"><span>示例原料成本 <b id="demoPrice">1.78 元</b></span><span>相对甜度 <b id="demoSweet">6.16 分</b></span></div>
+      </div>
+      <div class="guide-control">
+        <div class="guide-range"><label for="sugarRange">白砂糖用量</label><output id="sugarValue" for="sugarRange">60 g</output></div>
+        <input type="range" min="20" max="75" step="5" value="60" id="sugarRange"/>
+        <table aria-label="示例配方称重对比">
+          <thead><tr><th>原料</th><th>原配方</th><th>调整后</th></tr></thead>
+          <tbody>
+            <tr><td>饮用水</td><td>900 g</td><td id="demoWater">920 g</td></tr>
+            <tr><td>白砂糖</td><td>80 g</td><td id="demoSugar">60 g</td></tr>
+            <tr><td>柠檬汁</td><td>20 g</td><td>20 g</td></tr>
+          </tbody>
+        </table>
+        <p id="demoNote">每批少用 20 g 糖，示例成本少 0.10 元。</p>
+        <a class="primary-btn" id="guideStart" href="../recipe/recipe-edit.html?example=60">带入示例，开始操作</a>
+        <a class="link-btn" href="../recipe/recipe-edit.html">用自己的配方</a>
+      </div>
+    </div>
+    <ol class="guide-steps">
+      <li><h2>保存原配方</h2><p>登录后核对原料和净重，点「保存并分析」。有采购价就填每千克单价。</p></li>
+      <li><h2>调整用量</h2><p>在目标方案里改用量。示例已帮你填好，点「提交分析」。</p></li>
+      <li><h2>核对变化</h2><p>看风味、成本和缺失数据。在「询问这次分析」里追问原因，按引用核对。</p></li>
+      <li><h2>记录试产</h2><p>实际打样后填批号和结果。通过就采纳，还要改就另存一版。</p></li>
+    </ol>
+    <details class="rd-detail"><summary>这组数字怎么算？</summary>
+      <p>单价举例为水 1 元/千克、糖 6 元/千克、柠檬汁 25 元/千克。每项净重换成千克，再乘单价相加。少任意一项价格，实际分析会显示缺价。</p>
+      <p>示例的甜度按重量加权。水、糖、柠檬汁的预设甜度分别为 0、100、8 分。这些分值用于比较，不能用来推断含糖量。营养估算和试产结果另行显示。</p>
+      <a href="features.html" class="link-btn">查看计算说明</a>
+    </details>
+    <p class="guide-foot">示例可自由调整。保存后记入自己的配方库，未实际打样时请选择「尚未试产」。</p>
+  </main>
+</div>
+<script src="../../shared/vendor/jquery.min.js"></script>
+<script src="../../shared/vendor/bootstrap.bundle.min.js"></script>
+<script src="../../shared/core/common.js?v=31"></script>
+<script src="../../shared/core/api.js?v=31"></script>
+<script src="../../shared/components/fl-batch.js?v=31"></script>
+<script src="guide.js?v=31"></script>
+</body>
+</html>

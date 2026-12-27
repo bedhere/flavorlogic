@@ -66,6 +66,9 @@ public class AnalysisTask implements Serializable {
     private AnalysisResult result;
     /** 当前用户对该任务的反馈（详情接口使用） */
     private AnalysisFeedback feedback;
+    public java.util.List<java.util.Map<String,Object>> trials;
+    public java.util.Map<String,Object> iteration;
+    public Long parentTaskId;
 
     /**
      * 目标类型中文名。

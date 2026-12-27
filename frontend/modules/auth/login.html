@@ -7,8 +7,9 @@
   <title>登录 · 食之有理 FlavorLogic</title>
   <meta name="description" content="登录食之有理 FlavorLogic 研发工作台，进行配方风味分析与研发知识管理。" />
   <link rel="stylesheet" href="../../shared/vendor/bootstrap.min.css" />
-  <link rel="stylesheet" href="../../shared/styles/app.css?v=3" />
-  <link rel="stylesheet" href="../../shared/styles/pages.css?v=3" />
+  <link rel="stylesheet" href="../../shared/styles/app.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/pages.css?v=31" />
+  <link rel="stylesheet" href="../../shared/styles/research.css?v=31" />
 </head>
 <body>
 <div class="auth-page">
@@ -27,10 +28,11 @@
         <li>分析快照留存：历史结果不因食材数据调整而失真</li>
       </ul>
     </div>
-    <div style="color:rgba(241,243,233,.5);font-size:11.5px">基于示例数据 · 结果仅用于打样前研发参考</div>
+    <div style="color:rgba(241,243,233,.5);font-size:11.5px">预设风味值用于比较，结果需经打样验证</div>
   </section>
 
   <section class="auth-form-side">
+    <div class="theme-standalone"><button type="button" class="icon-btn" data-mode aria-label="切换亮暗模式">☼</button></div>
     <div class="auth-card">
       <h2>登录研发工作台</h2>
       <p class="sub">使用你的账号继续配方分析工作</p>
@@ -47,14 +49,11 @@
         </div>
         <div class="form-actions" style="justify-content:space-between;margin-top:14px">
           <label class="check"><input type="checkbox" id="remember" /> 记住用户名</label>
-          <a class="link-btn" href="register.html">还没有账号？去注册</a>
+          <a class="link-btn" href="register.html">有邀请码？注册账号</a>
         </div>
         <button class="primary-btn" type="submit" id="loginBtn" style="width:100%;margin-top:18px">登录</button>
       </form>
-      <div class="demo-accounts">
-        演示账号：<code>admin / Admin@123</code>（管理员）<br />
-        　　　　　<code>demo / Demo@123</code>（普通用户）
-      </div>
+      <div class="auth-foot"><a class="link-btn" href="../public/guide.html">第一次使用？查看图解教程</a></div>
       <div class="auth-foot"><a href="../../index.html">← 返回首页</a></div>
     </div>
   </section>
@@ -62,9 +61,9 @@
 
 <script src="../../shared/vendor/jquery.min.js"></script>
 <script src="../../shared/vendor/bootstrap.bundle.min.js"></script>
-<script src="../../shared/core/common.js?v=4"></script>
-<script src="../../shared/core/api.js?v=20261014"></script>
-<script src="auth-api.js?v=20261014"></script>
-<script src="login.js?v=3"></script>
+<script src="../../shared/core/common.js?v=31"></script>
+<script src="../../shared/core/api.js?v=31"></script>
+<script src="auth-api.js?v=31"></script>
+<script src="login.js?v=31"></script>
 </body>
 </html>

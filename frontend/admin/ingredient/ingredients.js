@@ -10,7 +10,7 @@
    说明：八维属性为 0-100 的相对评分，前端做区间校验，服务端二次校验；
         规则面板仅用于说明「建议为什么产生」，第一阶段不支持后台编辑。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 八个风味维度（顺序与前台雷达图一致，fat_aroma 在 JSON 中为驼峰 fatAroma） */
@@ -148,7 +148,7 @@
     $('#ingredientSaveBtn').on('click', save);
     $('#ruleReloadBtn').on('click', loadRules);
 
-    $(document).on('click', '#ingredientPanel [data-action]', function () {
+    $(document).on('click.flPage', '#ingredientPanel [data-action]', function () {
       var $btn = $(this);
       var action = $btn.attr('data-action');
       if (action === 'edit') {
@@ -219,7 +219,7 @@
       '<div class="tag">共 ' + FL.escape((data && data.total) || 0) + ' 条食材（含已停用）</div></div>' +
       body +
       '<div class="panel-body" style="border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;line-height:1.8">' +
-      '八维属性为课设演示用的相对评分（0-100），停用食材后历史分析结果仍按快照保留，不受本次调整影响。' +
+      '八维属性为相对评分（0-100），停用食材后历史分析结果仍按快照保留，不受本次调整影响。' +
       '</div>'
     );
   }
@@ -257,7 +257,7 @@
       $('#rulePanel').html(
         '<div class="panel-head"><h3>风味补偿规则（只读）</h3>' +
       '<div><button type="button" class="secondary-btn" id="ruleReloadBtn">重新加载</button>' +
-      '<span class="tag" style="margin-left:10px">规则由初始化数据提供，第一阶段仅在后台查看</span></div></div>' +
+      '<span class="tag" style="margin-left:10px">当前规则集只读</span></div></div>' +
       FL.empty('规则数据加载失败', (err.message || '接口暂时不可用') + '。规则由初始化数据提供，可由管理员稍后重试。')
       );
     });
@@ -286,11 +286,11 @@
 
     $('#rulePanel').html(
       '<div class="panel-head"><h3>风味补偿规则（只读）</h3>' +
-      '<div class="tag">规则由初始化数据提供，第一阶段仅在后台查看</div></div>' +
+      '<div class="tag">当前规则集只读</div></div>' +
       body +
       '<div class="panel-body" style="border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;line-height:1.8">' +
       '每条分析建议都能溯源到这里：规则引擎按条件（conditionJson）命中后，执行建议动作（actionJson）并生成解释文案。' +
-      '本阶段不提供规则的新增与编辑入口，避免演示环境中的规则被误改。' +
+      '更新后仅影响后续分析，历史快照保留原有结果。' +
       '</div>'
     );
   }
@@ -449,4 +449,4 @@
     query.page = page > 0 ? page : 1;
     loadIngredients();
   };
-}(window.jQuery, window.FL));
+});

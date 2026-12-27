@@ -76,7 +76,7 @@ public class RecipeDaoImpl implements RecipeDao {
     public int update(Connection conn, Recipe recipe) {
         // 归属 user_id 不可变更，因此不参与更新
         String sql = "UPDATE recipe SET name = ?, product_type = ?, process_note = ?, remark = ?, "
-                + "version_no = ?, status = ? WHERE id = ?";
+                + "version_no = ?, status = ? WHERE id = ? AND version_no = ? AND status = 1 AND user_id = ?";
         return JdbcHelper.update(conn, sql,
                 recipe.getName(),
                 recipe.getProductType(),
@@ -84,7 +84,7 @@ public class RecipeDaoImpl implements RecipeDao {
                 recipe.getRemark(),
                 recipe.getVersionNo() == null ? DEFAULT_VERSION_NO : recipe.getVersionNo(),
                 recipe.getStatus() == null ? DEFAULT_STATUS : recipe.getStatus(),
-                recipe.getId());
+                recipe.getId(), recipe.getVersionNo() - 1, recipe.getUserId());
     }
 
     @Override

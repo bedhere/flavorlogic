@@ -7,9 +7,9 @@
   <title>食之有理 FlavorLogic | 食饮研发模拟器</title>
   <meta name="description" content="食之有理把配方、风味向量与研发约束组织成可执行的食饮研发工作流。" />
   <link rel="stylesheet" href="shared/vendor/bootstrap.min.css" />
-  <link rel="stylesheet" href="shared/styles/app.css?v=4" />
-  <link rel="stylesheet" href="shared/styles/pages.css?v=4" />
-  <link rel="stylesheet" href="shared/styles/landing.css?v=4" />
+  <link rel="stylesheet" href="shared/styles/app.css?v=31" />
+  <link rel="stylesheet" href="shared/styles/pages.css?v=31" />
+  <link rel="stylesheet" href="shared/styles/landing.css?v=31" />
 </head>
 <body>
 <div class="shell landing-home">
@@ -25,12 +25,14 @@
         <a href="#landing-structure">产品结构</a>
         <a href="#landing-loop">研发闭环</a>
         <a href="#knowledge">知识库</a>
+        <a href="modules/public/guide.html">使用教程</a>
+        <a class="mobile-entry" href="modules/auth/login.html">登录工作台</a>
       </div>
       <div class="nav-actions">
         <button class="icon-btn" type="button" data-action="theme" aria-label="切换主题">☼</button>
         <a class="text-btn" href="modules/auth/login.html">登录</a>
-        <a class="primary-btn" href="modules/auth/register.html">开始使用</a>
-        <button class="mobile-menu" type="button" data-action="menu" aria-label="打开菜单">☰</button>
+        <a class="primary-btn" href="modules/public/guide.html">开始使用 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+        <button class="mobile-menu" type="button" data-action="menu" aria-label="打开菜单" aria-expanded="false" aria-controls="navLinks">☰</button>
       </div>
     </nav>
   </header>
@@ -42,15 +44,27 @@
       <div class="landing-experience-stage">
         <canvas class="landing-cookie-canvas" id="landing-cookie-canvas" aria-hidden="true"></canvas>
         <div class="landing-cookie-fallback" aria-hidden="true"></div>
-        <p class="landing-eyebrow">食之有理 · 食饮研发模拟器</p>
+        <p class="landing-eyebrow"><span>食之有理</span><i></i>食饮研发模拟器</p>
         <h1 class="landing-title landing-title-hero"><span class="landing-title-line">让风味研发</span><span class="landing-title-line landing-title-line-offset">从试错，</span><span class="landing-title-line landing-title-accent">进入<span>推演</span></span></h1>
-        <p class="landing-intro">把配方、食材风味属性和研发约束组织成一条可解释的工作流，让研发人员提前看见配方调整后的风味变化。</p>
-        <h2 class="landing-title landing-title-loop">一份配方，走通完整研发闭环</h2>
+        <p class="landing-intro">对比两版配方的风味、营养和成本。<br>打样前看清差异，试产后记录结果。</p>
+        <h2 class="landing-title landing-title-loop">一份配方，走通<span>研发闭环</span></h2>
         <div class="landing-callouts" aria-label="研发闭环四个步骤">
-          <div class="landing-callout landing-callout-tl"><span class="landing-callout-icon">01</span><span><strong>结构化配方</strong><small>原料、角色、用量和工艺参数形成可计算输入。</small></span></div>
-          <div class="landing-callout landing-callout-tr"><span><strong>目标与研发约束</strong><small>支持控糖、控脂、原料替换、区域适配和刺激度调整。</small></span><span class="landing-callout-icon">02</span></div>
-          <div class="landing-callout landing-callout-bl"><span class="landing-callout-icon">03</span><span><strong>八维风味向量</strong><small>甜、咸、酸、苦、鲜、辣、麻、脂香统一进入同一张图。</small></span></div>
-          <div class="landing-callout landing-callout-br"><span><strong>补偿建议与结果快照</strong><small>输出触发原因、参考幅度、风险提示，并保存当时的输入与结果。</small></span><span class="landing-callout-icon">04</span></div>
+          <div class="landing-callout landing-callout-tl">
+            <span class="landing-callout-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h13v17H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2-2v4m7-4v4M8 11h7m-7 4h5"/></svg></span>
+            <div><strong>录入配方</strong><small>记录原料、用量和每公斤单价。</small></div><span class="landing-step">01</span>
+          </div>
+          <div class="landing-callout landing-callout-tr">
+            <span class="landing-callout-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 8-8m-4 0v4h4"/></svg></span>
+            <div><strong>设定目标</strong><small>选择控糖、控脂或原料替换，设定预算。</small></div><span class="landing-step">02</span>
+          </div>
+          <div class="landing-callout landing-callout-bl">
+            <span class="landing-callout-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 21 8 19 18 12 22 4 17 3 8 12 2Zm0 5 5 3-1 6-7 1-2-7 5-3Zm0-5v5M3 8l4 2m10 0 4-2M9 17l-5 0m12-1 3 2"/></svg></span>
+            <div><strong>对比八维风味</strong><small>查看甜、咸、酸等变化，找到影响最大的原料。</small></div><span class="landing-step">03</span>
+          </div>
+          <div class="landing-callout landing-callout-br">
+            <span class="landing-callout-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v16h16V5a1 1 0 0 0-1-1h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg></span>
+            <div><strong>记录试产结果</strong><small>保留分析快照，按试产反馈定版或迭代。</small></div><span class="landing-step">04</span>
+          </div>
         </div>
         <div class="landing-scroll-hint"><span>向下滚动，查看研发闭环</span><i aria-hidden="true">↓</i></div>
       </div>
@@ -61,37 +75,32 @@
   <section class="hero" id="hero">
     <div class="container hero-inner">
       <div class="fade-in">
-        <div class="eyebrow">食品研发模拟器 · 第一阶段</div>
-        <h1>让风味研发从试错，进入<em>推演</em></h1>
-        <p class="hero-copy">食之有理把配方、原料属性和研发约束组织成一条可解释的工作流。提前看见风味变化，让每一次打样都更接近答案。</p>
+        <div class="eyebrow">配方对比与试产</div>
+        <h2>下一次打样，<br>先看<em>哪里变了</em></h2>
+        <p class="hero-copy">减掉 20 克糖，补回等量的水。甜度会降多少？一批能省多少钱？用一杯柠檬饮，走一遍配方对比。</p>
         <div class="hero-actions">
-          <a class="primary-btn dark-primary" href="modules/dashboard/dashboard.html">进入研发工作台 ↗</a>
-          <a class="secondary-btn dark-btn" href="#system">看看它如何工作</a>
+          <a class="primary-btn dark-primary" href="modules/dashboard/dashboard.html">进入研发工作台 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+          <a class="secondary-btn dark-btn" href="modules/public/guide.html">试做柠檬饮 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
         </div>
-        <div class="hero-note">基于示例数据 · 仅用于打样前研发参考　·　<a class="hero-note-link" href="modules/public/features.html">第一次来？先看 3 分钟产品说明 →</a></div>
+        <div class="hero-note">示例可免登录体验 <a class="hero-note-link" href="modules/public/features.html">查看计算依据</a></div>
       </div>
       <div class="fade-in">
-        <div class="prompt-card">
-          <textarea aria-label="示例分析需求" readonly>把藤椒鸡胸减脂 25%，适配西南地区口味，并保持鲜味稳定。</textarea>
-          <div class="prompt-foot">
-            <select aria-label="选择分析类型">
-              <option>控脂改造</option>
-              <option>原料替换</option>
-              <option>区域适配</option>
-            </select>
-            <a class="prompt-submit" href="modules/recipe/recipe-edit.html" aria-label="开始分析" style="text-decoration:none">→</a>
+        <form class="prompt-card" id="landingAsk" action="modules/assistant/assistant.html">
+          <div class="prompt-heading">
+            <label for="landingQuestion"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.2 6.4 2.6 8 9 9-6.4 1-7.8 2.6-9 9-1-6.4-2.6-8-8-9 5.4-1 7-2.6 8-9Zm9-1v6m-3-3h6"/></svg> AI 研发助手</label>
+            <button type="button" id="switchQuestion"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M20 10a8.2 8.2 0 0 0-14-4l-2 2m0 6a8.2 8.2 0 0 0 14 4l2-2"/></svg>换个示例</button>
           </div>
-        </div>
-        <div class="hero-tags">
-          <span class="hero-tag">导入配方</span>
-          <span class="hero-tag">规则引擎</span>
-          <span class="hero-tag">8D flavor vector</span>
-        </div>
+          <textarea id="landingQuestion" rows="3" maxlength="400" required placeholder="写下你想了解的原料或研发问题">每 100 克柠檬汁含多少糖？数据来自哪里？</textarea>
+          <div class="prompt-foot">
+            <small>登录后确认发送</small>
+            <button type="submit" class="prompt-submit">带入助手 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+          </div>
+        </form>
       </div>
     </div>
     <div class="hero-bottom">
       <div class="container hero-bottom-inner">
-        <span class="hero-caption">被研发团队用于更快地做出下一版 · 输入配方 → 设定目标 → 输出偏移与建议</span>
+        <span class="hero-caption">配方对比　/　风味分析　/　试产记录　/　版本归档</span>
         <div class="carousel-controls">
           <button class="carousel-dot active" type="button" data-hero="0" aria-label="Hero 1"></button>
           <button class="carousel-dot" type="button" data-hero="1" aria-label="Hero 2"></button>
@@ -206,7 +215,7 @@
         <i aria-hidden="true">→</i><article><span>02</span><strong>录入配方</strong><small>整理原料、用量、角色和约束条件。</small></article>
         <i aria-hidden="true">→</i><article><span>03</span><strong>风味推演</strong><small>计算基准与目标向量，识别变化方向。</small></article>
         <i aria-hidden="true">→</i><article><span>04</span><strong>生成方案</strong><small>输出可执行调整项、补偿建议和风险提示。</small></article>
-        <i aria-hidden="true">→</i><article><span>05</span><strong>保存反馈</strong><small>固化分析快照，让试产反馈回到知识与规则。</small></article>
+        <i aria-hidden="true">→</i><article><span>05</span><strong>保存反馈</strong><small>保存试产批次和反馈，决定定版或继续迭代。</small></article>
       </div>
     </div>
   </section>
@@ -224,8 +233,8 @@
       <div class="trust-grid">
         <article class="trust-card">
           <span class="trust-tag">数据来源</span>
-          <h3>每个属性值都标注来源</h3>
-          <p>原料的八维属性全部带有来源标注。当前演示库使用统一的「课设演示相对评分」，不是感官实验室实测值，也不会被当作实测值展示。</p>
+          <h3>风味评分与营养数据分开看</h3>
+          <p>八维风味使用相对评分，初始值用于模拟。营养数据来自食品参考库或已录入的原料规格。报告单独列出缺项，实物口味需要试产确认。</p>
           <a href="modules/public/features.html#data">查看数据来源说明 →</a>
         </article>
         <article class="trust-card">
@@ -235,15 +244,15 @@
           <a href="modules/public/features.html#delta">查看差值读法 →</a>
         </article>
         <article class="trust-card">
-          <span class="trust-tag">置信度</span>
-          <h3>结论可靠度可以被计算</h3>
-          <p>置信度 = 数据完整度 × 0.8 + 规则覆盖率 × 0.2，其中完整度取基准与目标两者中较低的一个。原材料缺属性时，这个数字会直接下降。</p>
-          <a href="modules/public/features.html#confidence">查看置信度算法 →</a>
+          <span class="trust-tag">数据覆盖</span>
+          <h3>先看这份分析用了多少数据</h3>
+          <p>数据完整度占 80%，规则覆盖率占 20%。数据完整度取两版配方中较低的值。这个分数反映数据和规则的覆盖情况，不能预测试产成功率。</p>
+          <a href="modules/public/features.html#confidence">查看评分方法 →</a>
         </article>
       </div>
       <div class="form-actions" style="justify-content:flex-start;margin-top:22px">
         <a class="secondary-btn" href="modules/public/features.html">查看完整产品说明</a>
-        <a class="secondary-btn" href="modules/public/features.html#example">看一个真实分析案例</a>
+        <a class="secondary-btn" href="modules/public/features.html#example">看一份配方对比示例</a>
       </div>
     </div>
   </section>
@@ -273,7 +282,7 @@
       <h2>把下一次试错，变成下一次进步。</h2>
       <p>从一份真实配方开始，走通属于你的风味研发闭环。</p>
       <div class="hero-actions">
-        <a class="primary-btn dark-primary" href="modules/auth/register.html">免费注册</a>
+        <a class="primary-btn dark-primary" href="modules/auth/register.html">凭邀请码注册</a>
         <a class="secondary-btn dark-btn" href="modules/auth/login.html">登录工作台</a>
       </div>
     </div>
@@ -296,12 +305,12 @@
 
 <script src="shared/vendor/jquery.min.js"></script>
 <script src="shared/vendor/bootstrap.bundle.min.js"></script>
-<script src="shared/core/common.js?v=4"></script>
-<script src="shared/core/api.js?v=20261014"></script>
-<script src="home-api.js?v=20261014"></script>
+<script src="shared/core/common.js?v=31"></script>
+<script src="shared/core/api.js?v=31"></script>
+<script src="home-api.js?v=31"></script>
 <script src="shared/vendor/three.min.js"></script>
 <script src="shared/vendor/GLTFLoader.js"></script>
-<script src="shared/components/landing-motion.js?v=5"></script>
-<script src="index.js?v=4"></script>
+<script src="shared/components/landing-motion.js?v=31"></script>
+<script src="index.js?v=31"></script>
 </body>
 </html>

@@ -210,6 +210,9 @@
 
   FL.user = null;
 
+  // Standalone pages can also use the same entry signature as workspace modules.
+  FL.view = function (mount) { mount($, FL); };
+
   FL.loadUser = function () {
     return FL.get('/api/auth/me').then(function (user) {
       FL.user = user;
@@ -223,6 +226,7 @@
    */
   FL.logout = function () {
     return FL.post('/api/auth/logout').then(function () {
+      try { localStorage.setItem('fl-session-change', String(Date.now())); } catch (ignore) {}
       location.href = FL.ctx + '/';
     });
   };
@@ -238,6 +242,10 @@
     var saved = 'light';
     try { saved = localStorage.getItem('fl-theme') || 'light'; } catch (ignore) { /* 隐私模式 */ }
     FL.applyTheme(saved);
+    $('[data-mode]').off('click.mode').on('click.mode', function () {
+      FL.toggleTheme();
+      $(this).text(document.documentElement.dataset.theme === 'dark' ? '☾' : '☼');
+    }).text(saved === 'dark' ? '☾' : '☼');
   };
 
   FL.toggleTheme = function () {
@@ -247,16 +255,39 @@
 
   /* ---------------- 应用外壳 ---------------- */
 
+  // Common line icons use the current text color in both palettes.
+  var paths = {
+    dashboard:'M3 3h7v10H3zM14 3h7v6h-7zM14 13h7v8h-7zM3 17h7v4H3z',
+    recipes:'M6 3h14v18H6a3 3 0 0 1 0-6h14M3 18V6a3 3 0 0 1 3-3M8 7h8M8 11h5',
+    generate:'M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 3h8M7 15h10',
+    'recipe-edit':'M3 3h18v18H3zM7 12h10M12 7v10',
+    analysis:'M3 3v18h18M7 16v-5m5 5V5m5 11V8',
+    history:'M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2',
+    assistant:'M11 3c-1 6-3 8-9 9 6 1 8 3 9 9 1-6 3-8 9-9-6-1-8-3-9-9ZM19 2v5m-2.5-2.5h5',
+    reference:'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+    articles:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    'knowledge-search':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M7 10l2 2 4-4',
+    profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21c0-9 16-9 16 0',
+    guide:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3M12 17h.01',
+    admin:'M4 5h16M4 12h16M4 19h16M9 3v4M15 10v4M8 17v4'
+  };
+  function icon(key) {
+    return '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + (paths[key]||paths.admin) + '"/></svg>';
+  }
+
   var NAV = [
-    { key: 'dashboard', text: '研发工作台', href: '/modules/dashboard/dashboard.html', icon: '◈' },
-    { key: 'recipes', text: '配方库', href: '/modules/recipe/recipes.html', icon: '☰' },
-    { key: 'generate', text: '配方生成', href: '/modules/recipe/recipe-generate.html', icon: '✦' },
-    { key: 'recipe-edit', text: '新建配方', href: '/modules/recipe/recipe-edit.html', icon: '＋' },
-    { key: 'analysis', text: '风味分析', href: '/modules/analysis/analysis-run.html', icon: '◑' },
-    { key: 'history', text: '分析历史', href: '/modules/analysis/analysis-history.html', icon: '◔' },
-    { key: 'articles', text: '研发知识库', href: '/modules/article/articles.html', icon: '❖' },
-    { key: 'knowledge-search', text: '审核知识', href: '/modules/knowledge/knowledge-search.html', icon: '⌕' },
-    { key: 'profile', text: '个人中心', href: '/modules/profile/profile.html', icon: '☺' }
+    { key: 'dashboard', text: '研发工作台', href: '/modules/dashboard/dashboard.html' },
+    { key: 'assistant', text: 'AI 研发助手', href: '/modules/assistant/assistant.html' },
+    { key: 'recipes', text: '配方库', href: '/modules/recipe/recipes.html' },
+    { key: 'generate', text: '配方生成', href: '/modules/recipe/recipe-generate.html' },
+    { key: 'recipe-edit', text: '新建配方', href: '/modules/recipe/recipe-edit.html' },
+    { key: 'analysis', text: '风味分析', href: '/modules/analysis/analysis-run.html' },
+    { key: 'history', text: '分析历史', href: '/modules/analysis/analysis-history.html' },
+    { key: 'reference', text: '数据中心', href: '/modules/reference/reference.html' },
+    { key: 'articles', text: '研发知识库', href: '/modules/article/articles.html' },
+    { key: 'knowledge-search', text: '审核知识', href: '/modules/knowledge/knowledge-search.html' },
+    { key: 'guide', text: '使用教程', href: '/modules/public/guide.html' },
+    { key: 'profile', text: '个人中心', href: '/modules/profile/profile.html' }
   ];
 
   var ADMIN_NAV = [
@@ -281,7 +312,7 @@
     var isAdmin = !!(FL.user && (FL.user.isAdmin || FL.user.role === 'ADMIN'));
     var links = NAV.map(function (item) {
       return '<a class="side-link' + (item.key === opts.active ? ' active' : '') + '" href="' + FL.ctx + item.href + '">' +
-        '<span>' + item.icon + '</span><span>' + item.text + '</span></a>';
+        icon(item.key) + '<span>' + item.text + '</span></a>';
     }).join('');
     if (isAdmin) {
       links += '<div class="workspace-label" style="padding-top:14px">系统管理</div>';
@@ -289,7 +320,7 @@
         var key = item.key;
         var href = FL.ctx + item.href;
         var active = key === opts.active ? ' active' : '';
-        return '<a class="side-link' + active + '" href="' + href + '"><span>⚙</span><span>' + item.text + '</span></a>';
+        return '<a class="side-link' + active + '" href="' + href + '">' + icon('admin') + '<span>' + item.text + '</span></a>';
       }).join('');
     }
 
@@ -300,11 +331,9 @@
       '    <nav class="nav">' +
       '      <a class="brand" href="' + FL.ctx + '/modules/dashboard/dashboard.html"><span class="brand-mark"></span><span>食之有理 <span style="font-weight:500;opacity:.72">FlavorLogic</span></span></a>' +
       '      <div class="nav-links">' +
-      '        <a href="' + FL.ctx + '/modules/dashboard/dashboard.html">工作台</a>' +
-      '        <a href="' + FL.ctx + '/modules/recipe/recipes.html">配方库</a>' +
-      '        <a href="' + FL.ctx + '/modules/recipe/recipe-generate.html">配方生成</a>' +
-      '        <a href="' + FL.ctx + '/modules/analysis/analysis-history.html">分析历史</a>' +
-      '        <a href="' + FL.ctx + '/modules/article/articles.html">知识库</a>' +
+      '        <a href="' + FL.ctx + '/modules/public/guide.html">使用教程</a>' +
+      '        <a href="' + FL.ctx + '/modules/reference/reference.html">数据中心</a>' +
+      '        <a href="' + FL.ctx + '/modules/assistant/assistant.html">AI 研发助手</a>' +
       '      </div>' +
       '      <div class="nav-actions">' +
       '        <button class="icon-btn" type="button" data-action="theme" aria-label="切换主题">' + themeIcon + '</button>' +
@@ -324,7 +353,7 @@
       '      <div class="workspace-label">' + (opts.adminPage ? '管理后台' : '研发工作区') + '</div>' +
       '      <nav class="side-nav">' + links + '</nav>' +
       '    </aside>' +
-      '    <div class="app-main">' +
+      '    <main class="app-main">' +
       '      <div class="app-head">' +
       '        <div class="crumb">' + (opts.crumb || '<strong>' + FL.escape(opts.title) + '</strong>') + '</div>' +
       '        <div class="app-actions">' + (opts.actions || '') + '</div>' +
@@ -334,10 +363,28 @@
       (opts.subtitle ? '<p>' + FL.escape(opts.subtitle) + '</p>' : '') + '</div></div>' +
       '        <div id="pageBody">' + opts.content + '</div>' +
       '      </div>' +
-      '    </div>' +
+      '    </main>' +
       '  </div>' +
       '</div>';
+    if (FL.workspace && root.querySelector('.app-sidebar')) {
+      var next = document.createElement('template');
+      next.innerHTML = html;
+      $(root).find('.app-main').replaceWith(next.content.querySelector('.app-main'));
+      var current = next.content.querySelector('.side-nav .active');
+      $(root).find('.side-link.active').removeClass('active').removeAttr('aria-current');
+      if (current) {
+        $(root).find('.side-nav a').filter(function () { return this.getAttribute('href') === current.getAttribute('href'); })
+          .addClass('active').attr('aria-current', 'page');
+      }
+      $('.app-sidebar > .workspace-label').text(opts.adminPage ? '管理后台' : '研发工作区');
+      $('#userMenu').addClass('hidden');
+      if (FL.user) $('#userMenuBtn').text((FL.user.nickname || FL.user.username) + ' ⌄');
+      closeSideMenu();
+      return document.getElementById('pageBody');
+    }
     root.innerHTML = html;
+    $(root).find('.side-nav .active').attr('aria-current', 'page');
+    if (FL.workspace && FL.user) FL.workspace.ready();
 
     // 主题切换 / 菜单 / 退出
     $(root).on('click', '[data-action="theme"]', function () {
@@ -345,13 +392,21 @@
       $(this).text(document.documentElement.getAttribute('data-theme') === 'dark' ? '☾' : '☼');
     });
     $(root).on('click', '[data-action="menu"]', function () {
-      $('.nav-links').toggleClass('open');
+      var open = $('.app-sidebar').toggleClass('mobile-open').hasClass('mobile-open');
+      $(this).attr('aria-expanded', String(open)).attr('aria-label', open ? '关闭菜单' : '打开菜单');
     });
     $(root).on('click', '#userMenuBtn', function (event) {
       event.stopPropagation();
       $('#userMenu').toggleClass('hidden');
     });
-    $(document).on('click', function () { $('#userMenu').addClass('hidden'); });
+    $(document).on('click', function (event) {
+      $('#userMenu').addClass('hidden');
+      if (!$(event.target).closest('.app-sidebar,[data-action="menu"]').length) closeSideMenu();
+    }).on('keydown', function(event) { if (event.key === 'Escape') closeSideMenu(); });
+    function closeSideMenu() {
+      $('.app-sidebar').removeClass('mobile-open');
+      $('[data-action="menu"]').attr('aria-expanded','false').attr('aria-label','打开菜单');
+    }
     $(root).on('click', '[data-action="logout"]', function () {
       FL.logout();
     });
@@ -397,6 +452,7 @@
 
   /** 启动页面：先取登录态，再渲染外壳 */
   FL.start = function (options, render) {
+    if (FL.workspace && FL.user) { render(FL.user); return; }
     FL.initTheme();
     FL.loadUser().then(function (user) {
       render(user);
@@ -414,11 +470,16 @@
    * 未登录时以游客身份渲染，不跳转登录页；已登录时正常带出用户菜单。
    */
   FL.startPublic = function (options, render) {
+    if (FL.workspace && FL.user) { render(FL.user); return; }
     FL.initTheme();
-    FL.loadUser().then(function (user) {
+    FL.get('/api/auth/me', { silent401: true }).then(function (user) {
+      FL.user = user;
       render(user);
     })['catch'](function () {
       FL.user = null;
+
+  // Standalone pages can also use the same entry signature as workspace modules.
+  FL.view = function (mount) { mount($, FL); };
       render(null);
     });
   };
@@ -634,7 +695,7 @@
    * 打开浏览器 F12 → Console，应能看到这一行；版本号不是最新的就说明仍是缓存文件，
    * 用 Ctrl+F5 强制刷新，或在地址栏给页面加一个没见过的参数（如 dashboard.html?t=1）。
    */
-  FL.VERSION = '2026-10-14.1';
+  FL.VERSION = '2026-12-27.4';
   if (window.console && window.console.info) {
     window.console.info('%c食之有理 FlavorLogic 前端 ' + FL.VERSION,
       'color:#157a56;font-weight:600', '（版本号不是最新时请强制刷新）');

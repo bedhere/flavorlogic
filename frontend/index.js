@@ -15,15 +15,40 @@
     FL.toggleTheme();
     $(this).text(document.documentElement.getAttribute('data-theme') === 'dark' ? '☾' : '☼');
   });
-  $('[data-action="menu"]').on('click', function () {
-    $('#navLinks').toggleClass('open');
+  function menu(open) {
+    $('#navLinks').toggleClass('open',open);
+    $('[data-action="menu"]').attr({'aria-expanded':String(open),'aria-label':open?'关闭菜单':'打开菜单'});
+  }
+  $('[data-action="menu"]').on('click', function () { menu(!$('#navLinks').hasClass('open')); });
+  $('.nav-links a').on('click', function () { menu(false); });
+  $(document).on('keydown',function(e) { if (e.key==='Escape') menu(false); })
+    .on('click',function(e) { if (!$(e.target).closest('.topbar').length) menu(false); });
+
+  // Keep the editable question in this tab only. The user sends it explicitly
+  // inside the authenticated assistant. Never include the text in a URL.
+  var examples = [$('#landingQuestion').val(), '我的研发进度怎么样？','试产通过后怎么做？','怎样开始使用？'];
+  var cursor = 0;
+  $('#switchQuestion').on('click', function () {
+    cursor = (cursor + 1) % examples.length;
+    $('#landingQuestion').val(examples[cursor]).trigger('input');
   });
-  $('.nav-links a').on('click', function () { $('#navLinks').removeClass('open'); });
+  $('#landingQuestion').on('input', function () { this.setCustomValidity(''); });
+  $('#landingAsk').on('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('landingQuestion'), question = input.value.trim();
+    if (!question) { input.setCustomValidity('请输入问题'); input.reportValidity(); return; }
+    try {
+      sessionStorage.setItem('fl-question-draft', JSON.stringify({text:question,expires:Date.now()+900000}));
+      location.href = FL.ctx + '/modules/assistant/assistant.html?draft=1';
+    } catch (ignore) {
+      FL.toast('当前浏览器无法暂存问题，请复制后从工作台进入 AI 研发助手。');
+    }
+  });
 
   /* ---------------- 首屏图片轮播 ---------------- */
   function showHero(index) {
     heroIndex = (index + HERO_IMAGES.length) % HERO_IMAGES.length;
-    $('#hero').css('--hero-image', 'url("' + HERO_IMAGES[heroIndex] + '")');
+    $('#hero').css('--hero-image', 'url("' + new URL(HERO_IMAGES[heroIndex],document.baseURI).href + '")');
     $('.carousel-dot').removeClass('active').eq(heroIndex).addClass('active');
   }
 

@@ -84,6 +84,9 @@ public interface RecipeService {
      */
     RecipeSnapshot buildSnapshot(Recipe recipe);
 
+    /** 冻结同一配方版本、同一批食材与参考数据，避免两次读取之间发生修改。 */
+    List<RecipeSnapshot> comparison(Recipe recipe, List<com.flavorlogic.module.recipe.model.RecipeItem> targetItems);
+
     /**
      * 计算当前用户全部有效配方的风味画像。
      *

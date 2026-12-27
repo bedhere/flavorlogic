@@ -6,7 +6,7 @@
         POST /api/auth/password（修改密码）
    说明：项目未开放昵称修改接口，资料区只读展示，改由管理员在后台维护。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   FL.start({}, function (user) {
@@ -63,12 +63,12 @@
 
   /* ---------------- 修改密码 ---------------- */
 
-  /** 修改密码校验规则（与后端 ValidationUtil.requirePassword 保持一致：6-20 位） */
+  /** 修改密码校验规则（与后端 ValidationUtil.requirePassword 保持一致：10-72 位） */
   var PASSWORD_RULES = [
     { name: '#oldPassword', label: '原密码', required: true },
     {
-      name: '#newPassword', label: '新密码', required: true, min: 6, max: 20,
-      message: '新密码长度必须在 6-20 位之间',
+      name: '#newPassword', label: '新密码', required: true, min: 10, max: 72,
+      message: '新密码长度必须在 10-72 位之间',
       validator: function (value, $form) {
         return value === $form.find('#oldPassword').val() ? '新密码不能与原密码相同' : '';
       }
@@ -88,7 +88,7 @@
       '<form id="passwordForm" novalidate>' +
       '<div class="form-grid one">' +
       passwordField('原密码', 'oldPassword', 'current-password', '请输入当前登录密码') +
-      passwordField('新密码', 'newPassword', 'new-password', '6-20 位，建议字母与数字组合') +
+      passwordField('新密码', 'newPassword', 'new-password', '10-72 位，建议字母与数字组合') +
       passwordField('确认新密码', 'confirmPassword', 'new-password', '请再次输入新密码') +
       '</div>' +
       '<div class="form-actions">' +
@@ -242,4 +242,4 @@
       ? '<div class="table-wrap"><table><thead><tr><th>配方</th><th>最近修改</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : FL.empty('还没有配方', '先录入一份基准配方，系统才能计算风味偏移。'));
   }
-}(window.jQuery, window.FL));
+});

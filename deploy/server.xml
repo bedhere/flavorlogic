@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server port="-1">
+  <Listener className="org.apache.catalina.core.JreMemoryLeakPreventionListener"/>
+  <Listener className="org.apache.catalina.core.ThreadLocalLeakPreventionListener"/>
+  <Service name="Catalina">
+    <Connector address="127.0.0.1" port="18086" protocol="HTTP/1.1"
+        scheme="https" secure="true" proxyPort="443" proxyName="flavorlogic.bedhere.cc"
+        connectionTimeout="15000" maxThreads="20" maxConnections="80" acceptCount="40"
+        maxPostSize="3145728" URIEncoding="UTF-8" allowTrace="false"/>
+    <Engine name="Catalina" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps" autoDeploy="false" deployOnStartup="true"
+            unpackWARs="false" deployXML="false">
+        <Valve className="org.apache.catalina.valves.ErrorReportValve" showReport="false" showServerInfo="false"/>
+      </Host>
+    </Engine>
+  </Service>
+</Server>

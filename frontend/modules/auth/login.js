@@ -66,9 +66,10 @@
         FL.toast('欢迎回来，' + (user.nickname || user.username), 'ok', '登录成功');
         var redirect = FL.query('redirect');
         // 防御：仅接受站内绝对路径，且忽略指向登录/注册页的嵌套回跳地址，避免再次回到登录页
-        if (!redirect || redirect.indexOf('/') !== 0 || /^\/(?:modules\/auth\/)?(login|register)\.html/.test(redirect)) {
+        if (!redirect || !/^\/(?:modules|admin)\/[a-z-]+\/[a-z-]+\.html(?:\?[^\\#]*)?$/.test(redirect) || /^\/(?:modules\/auth\/)?(login|register)\.html/.test(redirect)) {
           redirect = '/modules/dashboard/dashboard.html';
         }
+        try { localStorage.setItem('fl-session-change', String(Date.now())); } catch (ignore) {}
         location.href = FL.ctx + redirect;
       })
       ['catch'](function (err) {

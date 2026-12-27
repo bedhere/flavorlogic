@@ -31,11 +31,11 @@ public class AuthFilter implements Filter {
             "/modules/article/articles.html", "/modules/article/article-detail.html", "/modules/public/error.html",
             // 产品说明页：首页导航面板的落地页，必须在未登录时也能打开，
             // 否则新访客点开「它到底怎么算的」会直接被弹回登录页
-            "/modules/public/features.html"));
+            "/modules/public/guide.html", "/modules/public/features.html"));
 
     /** 游客可访问的接口 */
     private static final Set<String> PUBLIC_APIS = new HashSet<>(Arrays.asList(
-            "/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/auth/me",
+            "/api/auth/options", "/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/auth/me",
             "/api/categories"));
 
     /** 游客可访问的静态资源前缀 */
@@ -54,6 +54,39 @@ public class AuthFilter implements Filter {
         HttpServletResponse response = (HttpServletResponse) servletResponse;
         String path = pathOf(request);
 
+        if (path.startsWith("/api/")) {
+            response.setHeader("Cache-Control","no-store");
+            if (!"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())) {
+                String origin = request.getHeader("Origin");
+                String expected = request.getScheme()+"://"+request.getHeader("Host");
+                String site = request.getHeader("Sec-Fetch-Site");
+                if ((origin!=null && !expected.equalsIgnoreCase(origin))
+                        || "cross-site".equals(site) || "same-site".equals(site)) {
+                    JsonUtil.writeError(response,403,403,"请从本站页面发起操作");
+                    return;
+                }
+                if (request.getContentLengthLong()>3_145_728L) {
+                    JsonUtil.writeError(response,413,413,"请求内容过大");
+                    return;
+                }
+            }
+            if (SessionUtil.isLoggedIn(request) && !path.equals("/api/auth/logout") && !path.equals("/api/auth/login")) {
+                try {
+                    com.flavorlogic.module.user.model.User user = com.flavorlogic.common.service.Services.user()
+                            .findById(SessionUtil.currentUserId(request));
+                    if (user==null || !user.isEnabled() || !user.getRole().equals(SessionUtil.currentUser(request).getRole())
+                            || !com.flavorlogic.common.util.TextUtil.sha256Hex(user.getPasswordHash())
+                                    .equals(request.getSession(false).getAttribute("flAuthVersion"))) {
+                        SessionUtil.logout(request);
+                        JsonUtil.writeError(response,401,401,"账号状态已改变，请重新登录");
+                        return;
+                    }
+                } catch (com.flavorlogic.common.util.BizException ex) {
+                    JsonUtil.writeError(response,503,503,"暂时无法验证登录状态");
+                    return;
+                }
+            }
+        }
         if (isPublic(path) || SessionUtil.isLoggedIn(request)) {
             chain.doFilter(request, response);
             return;

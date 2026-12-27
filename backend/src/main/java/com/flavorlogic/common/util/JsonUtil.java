@@ -90,9 +90,11 @@ public final class JsonUtil {
         if (contentType != null && contentType.toLowerCase().contains("json")) {
             StringBuilder sb = new StringBuilder();
             try (BufferedReader reader = request.getReader()) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
+                char[] buffer = new char[4096];
+                int count;
+                while ((count = reader.read(buffer)) != -1) {
+                    if (sb.length() + count > 3_145_728) throw BizException.badRequest("请求体过大");
+                    sb.append(buffer,0,count);
                 }
             } catch (IOException e) {
                 throw BizException.badRequest("请求体读取失败");

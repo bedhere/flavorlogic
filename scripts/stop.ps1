@@ -1,11 +1,12 @@
-﻿# ============================================================
+# ============================================================
 #  食之有理 FlavorLogic —— 停止脚本
 # ------------------------------------------------------------
 #  用法：powershell -ExecutionPolicy Bypass -File scripts/stop.ps1
 # ============================================================
 [CmdletBinding()]
 param(
-    [string]$TomcatHome = ''
+    [string]$TomcatHome = '',
+    [ValidateSet('tomcat','test')][string]$Instance = 'tomcat'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -16,7 +17,7 @@ if ([string]::IsNullOrWhiteSpace($TomcatHome)) {
         Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bin\shutdown.bat') } | Select-Object -First 1
 }
 if ([string]::IsNullOrWhiteSpace($TomcatHome)) { throw '请用 -TomcatHome 指定 Tomcat 9 目录' }
-$catalinaBase = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\tomcat'
+$catalinaBase = Join-Path (Split-Path $PSScriptRoot -Parent) ".runtime\$Instance"
 
 if (-not (Test-Path (Join-Path $TomcatHome 'bin\shutdown.bat'))) {
     throw "未找到 Tomcat：$TomcatHome"

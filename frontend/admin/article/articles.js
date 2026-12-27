@@ -10,7 +10,7 @@
    说明：来源地址重复、正文指纹重复时后端返回 409，此处把服务端说明
         用 FL.toast 展示并保留弹窗内的用户输入，避免白填一遍。
    ============================================================ */
-(function ($, FL) {
+FL.view(function ($, FL) {
   'use strict';
 
   /** 列表查询条件（翻页时复用） */
@@ -206,7 +206,7 @@
 
   /* ---------------- 行内操作 ---------------- */
 
-  $(document).on('click', '#pageBody [data-action]', function () {
+  $(document).on('click.flPage', '#pageBody [data-action]', function () {
     var $btn = $(this);
     var action = $btn.attr('data-action');
     var id = $btn.attr('data-id');
@@ -407,4 +407,4 @@
     query.page = page > 0 ? page : 1;
     load();
   };
-}(window.jQuery, window.FL));
+});

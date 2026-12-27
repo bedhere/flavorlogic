@@ -16,7 +16,7 @@ public class AnalysisResult implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** 引擎版本，写入手工可追溯的结果快照 */
-    public static final String ENGINE_VERSION = "RULE-1.0";
+    public static final String ENGINE_VERSION = "MASS-2.0";
 
     private Long id;
     private Long taskId;

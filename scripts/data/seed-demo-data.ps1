@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 #  食之有理 FlavorLogic —— 演示数据初始化脚本
 # ------------------------------------------------------------
 #  前置条件：
@@ -7,7 +7,7 @@
 #    3. 已安装 mysql 客户端（用于把 admin 提升为管理员）
 #
 #  脚本作用（可重复执行，已存在的数据会跳过或复用）：
-#    · 创建演示账号：admin / Admin@123（管理员）、demo / Demo@123（普通用户）
+#    · 创建演示账号：admin / LocalAdmin@123（管理员）、demo / LocalDemo@123（普通用户）
 #    · 发布 6 篇研发知识文章（覆盖风味科学、原料知识、健康化改造、区域口味、研发案例）
 #    · 创建 4 份示例配方，并各执行 1 次风味分析（分别命中不同规则）
 #    · 为其中一次分析提交试产反馈
@@ -163,8 +163,8 @@ if ($ping.code -ne 0) { throw "应用未就绪（$BaseUrl）：$($ping.message)�
 Write-Ok '应用接口可访问，数据库连接正常'
 
 Write-Step '2/5 创建演示账号'
-$adminSession = Ensure-Account -Username 'admin' -Nickname '系统管理员' -Password 'Admin@123'
-$demoSession = Ensure-Account -Username 'demo' -Nickname '研发小食' -Password 'Demo@123'
+$adminSession = Ensure-Account -Username 'admin' -Nickname '系统管理员' -Password 'LocalAdmin@123'
+$demoSession = Ensure-Account -Username 'demo' -Nickname '研发小食' -Password 'LocalDemo@123'
 
 Write-Step '3/5 将 admin 提升为管理员'
 if ($SkipAdminPromote) {
@@ -181,7 +181,7 @@ if ($SkipAdminPromote) {
     $ErrorActionPreference = $previousPolicy
     Write-Ok "已同步角色：`n$($output -join "`n")"
     $adminSession = New-Session
-    Invoke-Api -Method POST -Path '/api/auth/login' -Session $adminSession -Body @{ username = 'admin'; password = 'Admin@123' } | Out-Null
+    Invoke-Api -Method POST -Path '/api/auth/login' -Session $adminSession -Body @{ username = 'admin'; password = 'LocalAdmin@123' } | Out-Null
 }
 
 Write-Step '4/5 发布研发知识文章'
@@ -271,8 +271,8 @@ New-Article -Session $adminSession -CategoryName '研发案例' -SourceName '食
 Write-Step '5/5 创建示例配方与分析记录'
 $recipeA = New-Recipe -Session $demoSession -Name '低脂红烧肉（控脂基线）' -ProductType '预制菜' -ProcessNote '焯水后焖煮 40 分钟，收汁前撇去浮油' -Items @(
     @{ ingredientId = 13; ingredientName = '猪肉';   amount = 100; unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'ml' },
-    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'g' },
+    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'g' },
     @{ ingredientId = 1;  ingredientName = '白砂糖'; amount = 3;   unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';   amount = 1;   unit = 'g' },
     @{ ingredientId = 5;  ingredientName = '味精';   amount = 0.5; unit = 'g' }
@@ -282,8 +282,8 @@ New-Analysis -Session $demoSession -RecipeId $recipeA -TaskName '控脂 25%：�
 } -TargetItems @(
     @{ ingredientId = 13; ingredientName = '猪肉';       amount = 70;  unit = 'g' },
     @{ ingredientId = 11; ingredientName = '鸡胸肉';     amount = 30;  unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油';     amount = 2;   unit = 'ml' },
-    @{ ingredientId = 4;  ingredientName = '酱油';       amount = 3;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油';     amount = 2;   unit = 'g' },
+    @{ ingredientId = 4;  ingredientName = '酱油';       amount = 3;   unit = 'g' },
     @{ ingredientId = 1;  ingredientName = '白砂糖';     amount = 2;   unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';       amount = 1;   unit = 'g' },
     @{ ingredientId = 5;  ingredientName = '味精';       amount = 0.5; unit = 'g' },
@@ -292,18 +292,18 @@ New-Analysis -Session $demoSession -RecipeId $recipeA -TaskName '控脂 25%：�
 
 $recipeB = New-Recipe -Session $demoSession -Name '0 糖茶饮基底' -ProductType '现制饮品' -ProcessNote '糖浆单独复配后与茶汤按 1:9 混合' -Items @(
     @{ ingredientId = 1;  ingredientName = '白砂糖';   amount = 80;  unit = 'g' },
-    @{ ingredientId = 16; ingredientName = '柠檬汁';   amount = 20;  unit = 'ml' },
+    @{ ingredientId = 16; ingredientName = '柠檬汁';   amount = 20;  unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';     amount = 0.5; unit = 'g' },
-    @{ ingredientId = 3;  ingredientName = '白醋';     amount = 5;   unit = 'ml' }
+    @{ ingredientId = 3;  ingredientName = '白醋';     amount = 5;   unit = 'g' }
 )
 New-Analysis -Session $demoSession -RecipeId $recipeB -TaskName '减糖 100%：代糖复配与后味风险' -GoalType 'REDUCE_SUGAR' -RegionProfileId 0 -Constraints @{
     healthGoal = 'LOW_SUGAR'; note = '目标：完全去蔗糖，用赤藓糖醇与甜菊糖苷复配'
 } -TargetItems @(
     @{ ingredientId = 14; ingredientName = '赤藓糖醇'; amount = 55;  unit = 'g' },
     @{ ingredientId = 15; ingredientName = '甜菊糖苷'; amount = 0.3; unit = 'g' },
-    @{ ingredientId = 16; ingredientName = '柠檬汁';   amount = 20;  unit = 'ml' },
+    @{ ingredientId = 16; ingredientName = '柠檬汁';   amount = 20;  unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';     amount = 0.5; unit = 'g' },
-    @{ ingredientId = 3;  ingredientName = '白醋';     amount = 5;   unit = 'ml' }
+    @{ ingredientId = 3;  ingredientName = '白醋';     amount = 5;   unit = 'g' }
 ) | Out-Null
 
 $recipeC = New-Recipe -Session $demoSession -Name '香辣牛肉干（改版前）' -ProductType '休闲肉制品' -ProcessNote '腌制 12 小时后 70℃ 热风干燥' -Items @(
@@ -311,9 +311,9 @@ $recipeC = New-Recipe -Session $demoSession -Name '香辣牛肉干（改版前�
     @{ ingredientId = 2;  ingredientName = '食盐';   amount = 1.5; unit = 'g' },
     @{ ingredientId = 7;  ingredientName = '辣椒粉'; amount = 2;   unit = 'g' },
     @{ ingredientId = 8;  ingredientName = '花椒粉'; amount = 1;   unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 5;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 5;   unit = 'g' },
     @{ ingredientId = 1;  ingredientName = '白砂糖'; amount = 2;   unit = 'g' },
-    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'ml' }
+    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'g' }
 )
 $taskC = New-Analysis -Session $demoSession -RecipeId $recipeC -TaskName '原料替换：牛肉换鸡胸肉的损失评估' -GoalType 'REPLACE' -RegionProfileId 0 -Constraints @{
     healthGoal = 'LOW_FAT'; note = '目标：主料替换后仍保持肉香与鲜味'
@@ -322,16 +322,16 @@ $taskC = New-Analysis -Session $demoSession -RecipeId $recipeC -TaskName '原料
     @{ ingredientId = 2;  ingredientName = '食盐';   amount = 1.5; unit = 'g' },
     @{ ingredientId = 7;  ingredientName = '辣椒粉'; amount = 2;   unit = 'g' },
     @{ ingredientId = 8;  ingredientName = '花椒粉'; amount = 1;   unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 5;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 5;   unit = 'g' },
     @{ ingredientId = 1;  ingredientName = '白砂糖'; amount = 2;   unit = 'g' },
-    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'ml' }
+    @{ ingredientId = 4;  ingredientName = '酱油';   amount = 3;   unit = 'g' }
 )
 
 $recipeD = New-Recipe -Session $demoSession -Name '水煮鱼底料（全国版）' -ProductType '复合调味料' -ProcessNote '香料低温浸提后与油脂混合' -Items @(
     @{ ingredientId = 13; ingredientName = '猪肉';   amount = 100; unit = 'g' },
     @{ ingredientId = 7;  ingredientName = '辣椒粉'; amount = 3;   unit = 'g' },
     @{ ingredientId = 8;  ingredientName = '花椒粉'; amount = 1.5; unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';   amount = 2;   unit = 'g' },
     @{ ingredientId = 5;  ingredientName = '味精';   amount = 0.6; unit = 'g' }
 )
@@ -341,7 +341,7 @@ New-Analysis -Session $demoSession -RecipeId $recipeD -TaskName '区域适配：
     @{ ingredientId = 13; ingredientName = '猪肉';   amount = 100; unit = 'g' },
     @{ ingredientId = 7;  ingredientName = '辣椒粉'; amount = 3.6; unit = 'g' },
     @{ ingredientId = 8;  ingredientName = '花椒粉'; amount = 2.2; unit = 'g' },
-    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'ml' },
+    @{ ingredientId = 9;  ingredientName = '菜籽油'; amount = 8;   unit = 'g' },
     @{ ingredientId = 2;  ingredientName = '食盐';   amount = 2;   unit = 'g' },
     @{ ingredientId = 5;  ingredientName = '味精';   amount = 0.6; unit = 'g' }
 ) | Out-Null
@@ -356,5 +356,5 @@ if ($taskC) {
 
 Write-Host "`n----------------------------------------" -ForegroundColor White
 Write-Host ("演示数据初始化完成：成功 {0} 项，跳过 {1} 项" -f $script:ok, $script:skipped) -ForegroundColor Green
-Write-Host '演示账号：admin / Admin@123（管理员）、demo / Demo@123（普通用户）' -ForegroundColor White
+Write-Host '演示账号：admin / LocalAdmin@123（管理员）、demo / LocalDemo@123（普通用户）' -ForegroundColor White
 Write-Host "访问地址：$BaseUrl/" -ForegroundColor White

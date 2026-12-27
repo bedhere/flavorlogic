@@ -14,7 +14,7 @@ public class AnalysisConstraints implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** 成本上限（元/份，演示口径） */
+    /** 成本上限（元/批） */
     private BigDecimal costLimit;
     /** 健康化目标：NONE / LOW_SUGAR / LOW_FAT / LOW_SODIUM */
     private String healthGoal;

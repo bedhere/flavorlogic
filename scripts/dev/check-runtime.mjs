@@ -12,10 +12,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const base = 'http://127.0.0.1:18080/flavorlogic';
 const database = process.env.FLAVORLOGIC_TEST_DB;
 assert.equal(database, 'flavorlogic_structure_check_20261014', 'Explicit isolated test database is required');
-const settings = Object.fromEntries(fs.readFileSync(path.join(root, 'backend/src/main/resources/db.properties'), 'utf8')
-  .split(/\r?\n/).filter(line => /^db\.[\w]+=/.test(line)).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+const url = new URL((process.env.FLAVORLOGIC_DB_URL || '').replace(/^jdbc:/,''));
+assert.equal(url.hostname, '127.0.0.1');
+assert.equal(url.pathname, '/' + database);
+const settings = { 'db.user':process.env.FLAVORLOGIC_DB_USER, 'db.password':process.env.FLAVORLOGIC_DB_PASSWORD };
+fs.mkdirSync(path.join(root, '.runtime/verification'), { recursive:true });
 const mysql = process.env.MYSQL_COMMAND || 'mysql';
-const mysqlArgs = ['-h', '127.0.0.1', '-P', '3306', '-u', settings['db.user'] || 'root', '--default-character-set=utf8mb4', '--batch', '--skip-column-names'];
+const mysqlArgs = ['-h', '127.0.0.1', '-P', url.port || '3306', '-u', settings['db.user'] || 'root', '--default-character-set=utf8mb4', '--batch', '--skip-column-names'];
 function sql(statement, schema = database) {
   const result = spawnSync(mysql, [...mysqlArgs, schema], {
     input: statement, encoding: 'utf8', env: { ...process.env, MYSQL_PWD: settings['db.password'] }
@@ -129,6 +132,7 @@ await user('POST', '/api/auth/logout', {});
 await user('POST', '/api/auth/login', { username, password });
 const reloaded = await user('GET', '/api/analysis/' + task.id);
 assert.equal(reloaded.feedback.rating, 5);
+await admin('PUT', '/api/admin/ingredients/' + sugar.id, sugar);
 assert.equal(sql(`SELECT baseline_snapshot_json FROM analysis_task WHERE id=${task.id}`), persistedInput);
 assert.equal(sql(`SELECT baseline_json, target_json, delta_json, suggestion_json FROM analysis_result WHERE task_id=${task.id}`), persistedOutput);
 await other('GET', '/api/analysis/' + task.id, null, 403);
@@ -154,9 +158,11 @@ await admin('GET', '/api/admin/knowledge/attributes');
 await admin('GET', '/api/admin/knowledge/evidence-links');
 pass('Article persistence/view counting, knowledge import/review/search and evidence administration routes');
 
-await user('DELETE', '/api/analysis/' + task.id);
-assert.equal(sql(`SELECT (SELECT COUNT(*) FROM analysis_result WHERE task_id=${task.id}), (SELECT COUNT(*) FROM analysis_feedback WHERE task_id=${task.id})`), '0\t0');
+await user('DELETE', '/api/analysis/' + task.id, null, 409);
+const scratch = await user('POST','/api/analysis',{recipeId: created.id,targetItems});
+await user('DELETE', '/api/analysis/' + scratch.id);
+assert.equal(sql(`SELECT (SELECT COUNT(*) FROM analysis_result WHERE task_id=${scratch.id}), (SELECT COUNT(*) FROM analysis_feedback WHERE task_id=${scratch.id})`), '0\t0');
 await user('DELETE', '/api/recipes/' + created.id);
 assert.equal(sql(`SELECT status FROM recipe WHERE id=${created.id}`), '0');
 pass('Analysis cascading deletion and recipe soft deletion');
-fs.writeFileSync(path.join(root, '.runtime/verification/runtime-results.json'), JSON.stringify({ date: '2026-10-14', database, observations }, null, 2));
+fs.writeFileSync(path.join(root, '.runtime/verification/runtime-results.json'), JSON.stringify({ date:new Date().toISOString(), database, observations }, null, 2));

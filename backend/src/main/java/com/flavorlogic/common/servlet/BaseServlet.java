@@ -216,6 +216,11 @@ public abstract class BaseServlet extends HttpServlet {
                 JsonUtil.writeOk(response, data);
             }
         } catch (BizException e) {
+            if (e.getCode() >= 500) {
+                LOG.log(Level.WARNING, "请求处理失败 " + request.getRequestURI(), e);
+                JsonUtil.writeError(response,500,500,"请求暂时无法完成，请稍后重试或联系管理员");
+                return;
+            }
             JsonUtil.writeError(response, httpStatusOf(e.getCode()), e.getCode(), e.getMessage());
         } catch (RuntimeException e) {
             LOG.log(Level.SEVERE, "接口处理失败：" + request.getMethod() + " " + request.getRequestURI(), e);

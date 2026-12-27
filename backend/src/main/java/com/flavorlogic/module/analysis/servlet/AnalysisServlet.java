@@ -2,6 +2,7 @@ package com.flavorlogic.module.analysis.servlet;
 import com.flavorlogic.common.servlet.BaseServlet;
 
 import com.flavorlogic.module.analysis.model.AnalysisFeedback;
+import com.flavorlogic.module.analysis.service.IterationService;
 import com.flavorlogic.module.analysis.model.AnalysisRequest;
 import com.flavorlogic.common.service.Services;
 import com.flavorlogic.common.util.BizException;
@@ -67,6 +68,11 @@ public class AnalysisServlet extends BaseServlet {
             return;
         }
         String action = pathSegment(request, 1);
+        if ("iterate".equals(action)) {
+            handle(request, response, () -> new IterationService().create(requireUserId(request), id,
+                    readBody(request, IterationService.Request.class)));
+            return;
+        }
         if ("feedback".equals(action)) {
             handle(request, response, () -> {
                 Long userId = requireUserId(request);
