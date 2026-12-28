@@ -9,24 +9,25 @@
   var routes = {
     "/admin/analysis/tasks.html": {"title": "分析任务 · 食之有理 FlavorLogic", "scripts": ["/admin/analysis/admin-tasks-api.js?v=31", "/admin/analysis/tasks.js?v=31"]},
     "/admin/article/articles.html": {"title": "文章管理 · 食之有理 FlavorLogic", "scripts": ["/admin/article/admin-articles-api.js?v=31", "/admin/article/articles.js?v=31"], "template": "#articleModal"},
-    "/admin/ingredient/ingredients.html": {"title": "食材与规则 · 食之有理 FlavorLogic", "scripts": ["/admin/ingredient/admin-ingredients-api.js?v=31", "/admin/ingredient/ingredients.js?v=31"], "template": "#ingredientModal"},
+    "/admin/ingredient/ingredients.html": {"title": "食材与规则 · 食之有理 FlavorLogic", "scripts": ["/admin/ingredient/admin-ingredients-api.js?v=31", "/admin/ingredient/ingredients.js?v=32"], "template": "#ingredientModal"},
     "/admin/knowledge/evidence.html": {"title": "证据与属性 · 食之有理 FlavorLogic", "scripts": ["/admin/knowledge/admin-evidence-api.js?v=31", "/admin/knowledge/evidence.js?v=31"]},
     "/admin/knowledge/knowledge.html": {"title": "来源审核 · 食之有理 FlavorLogic", "scripts": ["/admin/knowledge/admin-knowledge-api.js?v=31", "/admin/knowledge/knowledge.js?v=31"]},
-    "/admin/user/users.html": {"title": "用户管理 · 食之有理 FlavorLogic", "scripts": ["/admin/user/admin-users-api.js?v=31", "/admin/user/users.js?v=31"]},
+    "/admin/recipe/recipes.html": {"title": "配方管理 · 食之有理 FlavorLogic", "scripts": ["/admin/recipe/recipes.js?v=31"]},
+    "/admin/user/users.html": {"title": "用户管理 · 食之有理 FlavorLogic", "scripts": ["/admin/user/admin-users-api.js?v=31", "/admin/user/users.js?v=32"]},
     "/modules/analysis/analysis-history.html": {"title": "分析历史 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/shared/components/fl-chart.js?v=31", "/modules/analysis/analysis-history.js?v=31"]},
-    "/modules/analysis/analysis-result.html": {"title": "分析结果 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/shared/components/fl-chart.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=31", "/shared/components/fl-report.js?v=31", "/modules/analysis/analysis-result.js?v=31"]},
+    "/modules/analysis/analysis-result.html": {"title": "分析结果 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/shared/components/fl-chart.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=32", "/shared/components/fl-report.js?v=31", "/modules/analysis/analysis-result.js?v=31"]},
     "/modules/analysis/analysis-run.html": {"title": "发起风味分析 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/shared/components/fl-ingredient-picker.js?v=31", "/shared/components/fl-batch.js?v=31", "/modules/analysis/analysis-run.js?v=31"]},
     "/modules/article/article-detail.html": {"title": "文章详情 · 食之有理 FlavorLogic", "scripts": ["/modules/article/article-api.js?v=31", "/modules/article/article-detail.js?v=31"]},
     "/modules/article/articles.html": {"title": "研发知识库 · 食之有理 FlavorLogic", "scripts": ["/modules/article/article-api.js?v=31", "/modules/article/articles.js?v=31"]},
-    "/modules/assistant/assistant.html": {"title": "AI 研发助手 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=31", "/modules/assistant/assistant.js?v=31"]},
-    "/modules/dashboard/dashboard.html": {"title": "研发工作台 · 食之有理 FlavorLogic", "scripts": ["/modules/dashboard/dashboard-api.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=31", "/modules/dashboard/dashboard.js?v=31"]},
+    "/modules/assistant/assistant.html": {"title": "AI 研发助手 · 食之有理 FlavorLogic", "scripts": ["/modules/analysis/analysis-api.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=32", "/modules/assistant/assistant.js?v=32"]},
+    "/modules/dashboard/dashboard.html": {"title": "研发工作台 · 食之有理 FlavorLogic", "scripts": ["/modules/dashboard/dashboard-api.js?v=31", "/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=32", "/modules/dashboard/dashboard.js?v=31"]},
     "/modules/knowledge/knowledge-search.html": {"title": "审核知识 · 食之有理 FlavorLogic", "scripts": ["/modules/knowledge/knowledge-api.js?v=31", "/modules/knowledge/knowledge-search.js?v=31"]},
     "/modules/profile/profile.html": {"title": "个人中心 · 食之有理 FlavorLogic", "scripts": ["/modules/profile/profile-api.js?v=31", "/modules/profile/profile.js?v=31"]},
     "/modules/public/guide.html": {"title": "使用教程 · 食之有理 FlavorLogic", "scripts": ["/shared/components/fl-batch.js?v=31", "/modules/public/guide.js?v=31"], "template": ".rd-guide main"},
-    "/modules/recipe/recipe-edit.html": {"title": "配方录入 · 食之有理 FlavorLogic", "scripts": ["/modules/recipe/recipe-api.js?v=31", "/shared/components/fl-ingredient-picker.js?v=31", "/shared/components/fl-batch.js?v=31", "/modules/recipe/recipe-edit.js?v=31"]},
+    "/modules/recipe/recipe-edit.html": {"title": "配方录入 · 食之有理 FlavorLogic", "scripts": ["/modules/recipe/recipe-api.js?v=31", "/shared/components/fl-ingredient-picker.js?v=31", "/shared/components/fl-batch.js?v=31", "/modules/recipe/recipe-edit.js?v=32"]},
     "/modules/recipe/recipe-generate.html": {"title": "配方生成 · 食之有理 FlavorLogic", "scripts": ["/modules/recipe/recipe-api.js?v=31", "/modules/recipe/recipe-generate.js?v=31"]},
     "/modules/recipe/recipes.html": {"title": "配方库 · 食之有理 FlavorLogic", "scripts": ["/modules/recipe/recipe-api.js?v=31", "/shared/components/fl-chart.js?v=31", "/modules/recipe/recipes.js?v=31"]},
-    "/modules/reference/reference.html": {"title": "数据中心 · 食之有理 FlavorLogic", "scripts": ["/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=31", "/modules/reference/reference-api.js?v=31", "/modules/reference/collection.js?v=31", "/modules/reference/reference.js?v=31"]}
+    "/modules/reference/reference.html": {"title": "数据中心 · 食之有理 FlavorLogic", "scripts": ["/modules/assistant/assistant-api.js?v=31", "/shared/components/fl-assistant.js?v=32", "/modules/reference/reference-api.js?v=31", "/modules/reference/collection.js?v=31", "/modules/reference/reference.js?v=31"]}
   };
   var views = new Map(), assets = new Map(), reads = new Set();
   var writes = 0, generation = 0, intent = 0, activePage = location.pathname;

@@ -152,4 +152,34 @@ public class RecipeDaoImpl implements RecipeDao {
         recipe.setItemCount(JdbcHelper.getInteger(rs, "item_count"));
         return recipe;
     }
+
+    @Override
+    public com.flavorlogic.common.util.PageResult<Recipe> adminPage(Connection conn, String keyword, int page, int size) {
+        List<Object> params = new ArrayList<>();
+        String from = " FROM recipe r JOIN sys_user u ON u.id=r.user_id WHERE r.status=1";
+        if (!TextUtil.isBlank(keyword)) {
+            from += " AND (r.name LIKE ? OR u.username LIKE ? OR u.nickname LIKE ?)";
+            for (int i=0; i<3; i++) params.add(TextUtil.likePattern(keyword.trim()));
+        }
+        long total = JdbcHelper.queryLong(conn,"SELECT COUNT(*)"+from,params.toArray());
+        params.add(size);
+        params.add((page-1L)*size);
+        List<Recipe> rows = JdbcHelper.queryList(conn,"SELECT "+COLUMNS+", "+ITEM_COUNT+
+                ", u.username, u.nickname"+from+" ORDER BY r.updated_at DESC,r.id DESC LIMIT ? OFFSET ?", rs -> {
+            Recipe recipe = mapRow(rs);
+            recipe.ownerName = rs.getString("nickname")+" · "+rs.getString("username");
+            return recipe;
+        },params.toArray());
+        return new com.flavorlogic.common.util.PageResult<>(rows,total,page,size);
+    }
+
+    @Override
+    public Recipe mentioned(Connection conn, Long userId, String text) {
+        // Restrict by indexed owner and status before matching a name in natural language.
+        String name = "REPLACE(r.name,'（演示）','')";
+        return JdbcHelper.queryOne(conn, "SELECT "+COLUMNS+", "+ITEM_COUNT+" FROM recipe r "+
+                "WHERE r.user_id=? AND r.status=1 AND CHAR_LENGTH("+name+")>=2 AND LOCATE("+name+",?)>0 "+
+                "ORDER BY CHAR_LENGTH("+name+") DESC, LOCATE(r.name,?)>0 DESC, r.updated_at DESC,r.id DESC LIMIT 1",
+                RecipeDaoImpl::mapRow,userId,text,text);
+    }
 }

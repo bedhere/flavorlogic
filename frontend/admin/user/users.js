@@ -1,12 +1,3 @@
-/* ============================================================
-   管理后台 · 用户管理
-   ------------------------------------------------------------
-   接口：GET  /api/admin/users?keyword=&role=&status=&page=&pageSize=
-        PUT  /api/admin/users/{id}/role   body {role}
-        PUT  /api/admin/users/{id}/status body {status}
-   说明：页面不展示任何密码字段（后端也不返回密码哈希）；
-        禁用账号与调整角色属于敏感操作，均需二次确认。
-   ============================================================ */
 FL.view(function ($, FL) {
   'use strict';
 
@@ -17,12 +8,13 @@ FL.view(function ($, FL) {
     FL.layout({
       active: 'admin-users',
       title: '用户管理',
-      subtitle: '查看平台注册账号，调整角色与启用状态；账号只做禁用，不做物理删除',
+      subtitle: '管理登录名、昵称、角色和状态。禁用可恢复，删除后保留历史关联并保留用户名。',
       crumb: '管理后台 / <strong>用户管理</strong>',
       adminPage: true,
       content: renderShell()
     });
     bindToolbar();
+    bindAccounts();
     load();
   });
 
@@ -60,9 +52,8 @@ FL.view(function ($, FL) {
       '      </select></div>' +
       '    <button class="primary-btn" type="button" id="userSearchBtn">查询</button>' +
       '    <button class="secondary-btn" type="button" id="userResetBtn">重置</button>' +
-      '  </div>' +
-      '</div>' +
-      '<div id="userListRegion">' + FL.loading('正在加载用户列表…') + '</div>';
+      '<button class="primary-btn" type="button" id="createAccount">新增用户</button></div></div>' +
+      '<div id="accountEditor"></div><div id="userListRegion">' + FL.loading('正在加载用户列表…') + '</div>';
 
     var body = $('#pageBody');
     // 首次渲染时 #pageBody 还不存在，直接把 HTML 交给 FL.layout 作为 content；
@@ -77,6 +68,45 @@ FL.view(function ($, FL) {
   }
 
   /* ---------------- 工具栏 ---------------- */
+
+  function bindAccounts() {
+    $('#pageBody').on('click','#createAccount,[data-edit]',function () {
+      var btn = $(this), id = btn.attr('data-edit');
+      var editor = $('#accountEditor');
+      editor.html('<form class="panel" style="margin-bottom:18px"><div class="panel-head"><h3>'+
+        (id ? '编辑用户' : '新增普通用户')+'</h3></div><div class="panel-body">'+
+        '<div class="toolbar"><label class="field">登录名<input name="username" required minlength="2" maxlength="20" autocomplete="off" placeholder="2 至 20 位中文、字母、数字或下划线"></label>'+
+        '<label class="field">昵称<input name="nickname" required maxlength="50"></label>'+
+        (id ? '' : '<label class="field">初始密码<input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="72" placeholder="10 至 72 位"></label>')+
+        '<button class="primary-btn">保存</button><button type="button" class="secondary-btn">取消</button></div>'+
+        '<div class="rd-warn" role="alert"></div></div></form>');
+      editor.find('[name=username]').val(btn.attr('data-login') || '').trigger('focus');
+      editor.find('[name=nickname]').val(btn.attr('data-nick') || '');
+      editor.find('[type=button]').on('click',function () {editor.empty();});
+      editor.find('form').on('submit',function (e) {
+        e.preventDefault();
+        var form = $(this), data = Object.fromEntries(new FormData(this));
+        form.find('button').prop('disabled',true);
+        (id ? FL.adminUsersApi.updateAdminUsersById(id,data) : FL.post('/api/admin/users',data)).then(function () {
+          editor.empty();
+          FL.toast(id ? '用户已更新' : '用户已创建');
+          if (id && Number(id) === FL.user.id) { FL.user.nickname=data.nickname; $('#userMenuBtn').text(data.nickname+' ⌄'); }
+          $('#userResetBtn').trigger('click');
+        }).catch(function (err) {
+          form.find('button').prop('disabled',false);
+          form.find('[role=alert]').text(err.message);
+        });
+      });
+    }).on('click','[data-delete]',function () {
+      var btn = $(this), id = btn.attr('data-delete');
+      FL.confirm('删除账号「'+btn.closest('tr').find('strong').text()+'」？该账号不能再登录，用户名将保留。临时停用请选择禁用。',
+        {title:'确认删除账号',danger:true,okText:'删除账号'}).then(function (ok) {
+        if (ok) return guard(btn,function () {return FL.del('/api/admin/users/'+id);},'账号已删除').then(function () {
+          $('#accountEditor').empty(); load();
+        });
+      }).catch(function (err) { FL.toast(err.message,'error'); });
+    });
+  }
 
   function bindToolbar() {
     $('#userSearchBtn').on('click', function () {
@@ -127,6 +157,7 @@ FL.view(function ($, FL) {
 
   function render(data) {
     var list = (data && data.list) || [];
+    if (!list.length && query.page > 1) { query.page--; load(); return; }
     var rows = list.map(row).join('');
     var body = rows
       ? '<div class="table-wrap"><table><thead><tr>' +
@@ -156,6 +187,8 @@ FL.view(function ($, FL) {
       '<td>' + FL.escape(FL.fmtDate(user.lastLoginAt)) + '</td>' +
       '<td>' + FL.escape(FL.fmtDate(user.createdAt)) + '</td>' +
       '<td><div class="row-actions">' +
+      '<button class="link-btn" data-edit="'+user.id+'" data-login="'+FL.escape(user.username)+'" data-nick="'+FL.escape(user.nickname)+'">编辑</button>' +
+      (user.id === FL.user.id ? '<span class="tag">当前账号</span>' :
       '<button type="button" class="link-btn" data-action="role" data-id="' + FL.escape(user.id) + '"' +
       ' data-role="' + FL.escape(user.role) + '" data-name="' + FL.escape(user.nickname || user.username) + '">' +
       (isAdmin ? '设为普通用户' : '设为管理员') + '</button>' +
@@ -163,6 +196,7 @@ FL.view(function ($, FL) {
       ' data-id="' + FL.escape(user.id) + '" data-status="' + (enabled ? 1 : 0) + '"' +
       ' data-name="' + FL.escape(user.nickname || user.username) + '">' +
       (enabled ? '禁用' : '启用') + '</button>' +
+      (!isAdmin ? '<button class="link-btn danger" data-delete="'+user.id+'">删除</button>' : '')) +
       '</div></td></tr>';
   }
 

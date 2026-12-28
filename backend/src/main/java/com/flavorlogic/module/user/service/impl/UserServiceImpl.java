@@ -168,4 +168,26 @@ public class UserServiceImpl extends BaseService implements UserService {
     public long countAll() {
         return read(userDao::countAll);
     }
+
+    @Override
+    public User adminEdit(Long id, String username, String nickname) {
+        String name = ValidationUtil.requireUsername(username);
+        String nick = ValidationUtil.requireText(nickname, "昵称", 50);
+        return write(conn -> {
+            User existing = userDao.findByUsername(conn, name);
+            if (existing!=null && !id.equals(existing.getId())) throw BizException.conflict("用户名已被占用");
+            userDao.editAccount(conn,id,name,nick);
+            User updated = userDao.findById(conn,id);
+            if (updated==null) throw BizException.notFound("用户不存在或已删除");
+            return updated;
+        });
+    }
+
+    @Override
+    public void adminDelete(Long operatorId, Long id) {
+        if (operatorId.equals(id)) throw BizException.forbidden("不能删除当前账号");
+        writeVoid(conn -> {
+            if (!userDao.archive(conn,id)) throw BizException.conflict("用户已删除或仍是管理员，请先调整角色");
+        });
+    }
 }

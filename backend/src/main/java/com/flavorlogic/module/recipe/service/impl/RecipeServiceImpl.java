@@ -356,4 +356,24 @@ public class RecipeServiceImpl extends BaseService implements RecipeService {
             recipeItemDao.insert(conn, item);
         }
     }
+
+    @Override
+    public PageResult<Recipe> adminPage(String keyword, int page) {
+        return read(conn -> recipeDao.adminPage(conn,keyword,Math.max(1,page),10));
+    }
+
+    @Override
+    public Long ownerOf(Long id) {
+        if (id==null) throw BizException.badRequest("缺少配方编号");
+        return read(conn -> {
+            Recipe record = recipeDao.findById(conn,id);
+            if (record==null) throw BizException.notFound("找不到配方");
+            return record.getUserId();
+        });
+    }
+
+    @Override
+    public Recipe mentioned(Long userId, String text) {
+        return read(conn -> recipeDao.mentioned(conn,userId,text));
+    }
 }

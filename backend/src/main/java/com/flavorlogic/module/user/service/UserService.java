@@ -98,4 +98,7 @@ public interface UserService {
      * @return 用户总数
      */
     long countAll();
+
+    User adminEdit(Long id, String username, String nickname);
+    void adminDelete(Long operatorId, Long id);
 }

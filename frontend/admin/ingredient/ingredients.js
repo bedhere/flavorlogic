@@ -85,11 +85,9 @@ FL.view(function ($, FL) {
       '  </div>' +
       '</div>' +
       '<section class="panel">' +
-      '  <div class="panel-head"><h3>食材风味属性</h3><div class="tag">加载中…</div></div>' +
       '  <div id="ingredientPanel">' + FL.loading('正在加载食材数据…') + '</div>' +
       '</section>' +
       '<section class="panel" style="margin-top:18px">' +
-      '  <div class="panel-head"><h3>风味补偿规则（只读）</h3><div class="tag">初始化数据</div></div>' +
       '  <div id="rulePanel">' + FL.loading('正在加载风味补偿规则…') + '</div>' +
       '</section>';
 

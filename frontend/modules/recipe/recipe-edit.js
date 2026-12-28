@@ -47,7 +47,10 @@ FL.view(function ($, FL) {
     saving: false
   };
 
+  var admin = false, back = '/modules/recipe/recipes.html';
   FL.start({}, function (user) {
+    admin = FL.query('admin') === '1' && (user.isAdmin || user.role === 'ADMIN');
+    if (admin) back = '/admin/recipe/recipes.html';
     var idParam = FL.query('id');
     var copyParam = FL.query('copyFrom');
     if (idParam) {
@@ -59,11 +62,12 @@ FL.view(function ($, FL) {
     }
 
     FL.layout({
-      active: state.mode === 'edit' ? 'recipes' : 'recipe-edit',
+      adminPage: admin,
+      active: admin ? 'admin-recipes' : state.mode === 'edit' ? 'recipes' : 'recipe-edit',
       title: titleOf(),
       subtitle: subtitleOf(),
-      crumb: crumbOf(),
-      actions: '<a class="secondary-btn" href="' + FL.ctx + '/modules/recipe/recipes.html">返回配方库</a>',
+      crumb: admin ? '管理后台 / 配方管理 / ' + titleOf() : crumbOf(),
+      actions: '<a class="secondary-btn" href="' + FL.ctx + back + '">返回列表</a>',
       content: FL.loading('正在加载食材属性…')
     });
     bindEvents();
@@ -95,7 +99,7 @@ FL.view(function ($, FL) {
   function bootstrap() {
     var tasks = [FL.recipeApi.getIngredients('')];
     if (state.recipeId) {
-      tasks.push(FL.recipeApi.getRecipesById('' + encodeURIComponent(state.recipeId)));
+      tasks.push(admin ? FL.get('/api/admin/recipes/' + encodeURIComponent(state.recipeId)) : FL.recipeApi.getRecipesById('' + encodeURIComponent(state.recipeId)));
     } else if (state.sourceId) {
       tasks.push(FL.recipeApi.getRecipesById('' + encodeURIComponent(state.sourceId)));
     }
@@ -137,7 +141,7 @@ FL.view(function ($, FL) {
       $('#recipeName').val('柠檬饮 · 减糖小试');
       $('#productType').val('饮品');
       $('#remark').val('教程样例。采购价为示例值，请按实际情况修改。');
-      $('#pageBody').prepend('<div class="rd-callout">第 1 步 · 核对这份 1 kg 基准配方。点下方「保存并分析」，下一页会带入减糖方案。</div>');
+      if (!admin) $('#pageBody').prepend('<div class="rd-callout">第 1 步 · 核对这份 1 kg 基准配方。点下方「保存并分析」，下一页会带入减糖方案。</div>');
       FL.batch.ingredients(state.ingredients).forEach(function (item) { appendItemRow($('#itemBody'), item); });
     } else {
       appendItemRow($('#itemBody'), null);   // 至少保留一行
@@ -215,7 +219,7 @@ FL.view(function ($, FL) {
       '    <span id="baseStats" style="color:var(--muted);font-size:12px"></span>' +
       '    <span class="row-actions">' +
       '      <button type="button" class="secondary-btn" id="saveBtn">保存配方</button>' +
-      '      <button type="button" class="primary-btn" id="saveRunBtn">保存并分析 →</button>' +
+      (admin ? '' : '<button type="button" class="primary-btn" id="saveRunBtn">保存并分析 →</button>') +
       '    </span>' +
       '  </div>' +
       '</div>';
@@ -440,7 +444,7 @@ FL.view(function ($, FL) {
       state.metaNote = '最近修改 ' + FL.fmtDate(recipe.updatedAt);
       $('#recipeName').val(recipe.name || '');
       // 面包屑补上具体配方名，方便判断当前编辑的是哪一份
-      $('.crumb').html('研发工作区 / <a href="' + FL.ctx + '/modules/recipe/recipes.html">配方库</a> / <strong>' +
+      if (!admin) $('.crumb').html('研发工作区 / <a href="' + FL.ctx + '/modules/recipe/recipes.html">配方库</a> / <strong>' +
         FL.escape(recipe.name || '') + '</strong>');
     }
     $('#productType').val(recipe.productType || '');
@@ -536,7 +540,7 @@ FL.view(function ($, FL) {
     state.saving = true;
     $btn.prop('disabled', true).css('opacity', '.6');
 
-    var request = editing
+    var request = admin ? (editing ? FL.put('/api/admin/recipes/' + encodeURIComponent(state.recipeId), payload) : FL.post('/api/admin/recipes', payload)) : editing
       ? FL.recipeApi.updateRecipesById('' + encodeURIComponent(state.recipeId), payload)
       : FL.recipeApi.createRecipes('', payload);
 
@@ -552,8 +556,8 @@ FL.view(function ($, FL) {
           (FL.batch.example ? '&example=' + FL.batch.example : '');
         return;
       }
-      var message = (editing ? '配方已保存为 V' : '配方已创建为 V') + state.versionNo + '，正在返回配方库…';
-      FL.success(message, { title: '保存成功', duration: 1300, redirect: '/modules/recipe/recipes.html' });
+      var message = (editing ? '配方已保存为 V' : '配方已创建为 V') + state.versionNo + '，正在返回列表…';
+      FL.success(message, { title: '保存成功', duration: 1300, redirect: back });
     })['catch'](function (err) {
       state.saving = false;
       $btn.prop('disabled', false).css('opacity', '');

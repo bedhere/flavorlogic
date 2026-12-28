@@ -72,4 +72,6 @@ public class Recipe implements Serializable {
 
     public Boolean getHasMissingAttribute() { return hasMissingAttribute; }
     public void setHasMissingAttribute(Boolean hasMissingAttribute) { this.hasMissingAttribute = hasMissingAttribute; }
+
+    public String ownerName;
 }

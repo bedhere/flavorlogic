@@ -94,4 +94,8 @@ public interface RecipeDao {
      * @return 配方总数
      */
     long countAll(Connection conn);
+
+    com.flavorlogic.common.util.PageResult<Recipe> adminPage(Connection conn, String keyword, int page, int size);
+
+    Recipe mentioned(Connection conn, Long userId, String text);
 }

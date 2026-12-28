@@ -1,6 +1,6 @@
 # 数据库脚本说明
 
-本次目录整理不要求对已有 flavor_logic 执行迁移。SQL 按实际用途拆分，表与字段保持原样。
+已有研发工作台数据库升级前先备份，在目标库执行 migrations/005-user-archive.sql。该脚本可重复执行，新增 sys_user.deleted_at 以保留已删除账号的历史关联。
 
 | 路径 | 内容 / 时机 |
 |---|---|
@@ -12,7 +12,7 @@
 | seeds/prepare_product_label_claims.sql | 已导入产品资料后生成待审核标签声明；不自动批准或更新食材 |
 | demo/demo_data.sql | SQL 演示数据快照 |
 
-新环境顺序：schema/flavor_logic.sql → seeds/base_data.sql。也可在项目根目录执行：
+新环境顺序：schema/flavor_logic.sql → seeds/base_data.sql → migrations/003-rd-workflow.sql → seeds/food_links.sql → migrations/004-material-sources.sql → migrations/005-user-archive.sql → seeds/source_sites.sql。也可在项目根目录执行：
 
 ```powershell
 & ./scripts/data/init-database.ps1

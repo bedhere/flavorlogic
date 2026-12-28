@@ -117,4 +117,7 @@ public interface UserDao {
      * @return 用户总数
      */
     long countAll(Connection conn);
+
+    void editAccount(Connection conn, Long id, String name, String nickname);
+    boolean archive(Connection conn, Long id);
 }

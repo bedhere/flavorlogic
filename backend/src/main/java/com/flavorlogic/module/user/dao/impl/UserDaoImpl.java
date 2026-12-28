@@ -67,7 +67,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public User findById(Connection conn, Long id) {
-        String sql = SELECT_BASE + " WHERE u.id = ?";
+        String sql = SELECT_BASE + " WHERE u.id = ? AND u.deleted_at IS NULL";
         return JdbcHelper.queryOne(conn, sql, ROW_MAPPER, id);
     }
 
@@ -98,7 +98,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public int updateLastLogin(Connection conn, Long id) {
-        String sql = "UPDATE sys_user SET last_login_at = NOW() WHERE id = ?";
+        String sql = "UPDATE sys_user SET last_login_at = NOW() WHERE id = ? AND deleted_at IS NULL";
         return JdbcHelper.update(conn, sql, id);
     }
 
@@ -112,7 +112,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public int updateProfile(Connection conn, Long id, String nickname) {
-        String sql = "UPDATE sys_user SET nickname = ? WHERE id = ?";
+        String sql = "UPDATE sys_user SET nickname = ? WHERE id = ? AND deleted_at IS NULL";
         return JdbcHelper.update(conn, sql, nickname, id);
     }
 
@@ -126,7 +126,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public int updatePassword(Connection conn, Long id, String passwordHash) {
-        String sql = "UPDATE sys_user SET password_hash = ? WHERE id = ?";
+        String sql = "UPDATE sys_user SET password_hash = ? WHERE id = ? AND deleted_at IS NULL";
         return JdbcHelper.update(conn, sql, passwordHash, id);
     }
 
@@ -140,7 +140,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public int updateStatus(Connection conn, Long id, int status) {
-        String sql = "UPDATE sys_user SET status = ? WHERE id = ?";
+        String sql = "UPDATE sys_user SET status = ? WHERE id = ? AND deleted_at IS NULL";
         return JdbcHelper.update(conn, sql, status, id);
     }
 
@@ -154,7 +154,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public int updateRole(Connection conn, Long id, String role) {
-        String sql = "UPDATE sys_user SET role = ? WHERE id = ?";
+        String sql = "UPDATE sys_user SET role = ? WHERE id = ? AND deleted_at IS NULL";
         return JdbcHelper.update(conn, sql, role, id);
     }
 
@@ -203,7 +203,7 @@ public class UserDaoImpl implements UserDao {
      */
     @Override
     public long countAll(Connection conn) {
-        String sql = "SELECT COUNT(*) FROM sys_user";
+        String sql = "SELECT COUNT(*) FROM sys_user WHERE deleted_at IS NULL";
         return JdbcHelper.queryLong(conn, sql);
     }
 
@@ -214,10 +214,10 @@ public class UserDaoImpl implements UserDao {
      * @param role    角色，为空时不追加条件
      * @param status  状态，为 null 时不追加条件
      * @param params  参数收集器，按拼接顺序写入绑定值
-     * @return WHERE 子句（始终以 {@code WHERE 1 = 1} 开头，便于追加 AND）
+     * @return WHERE 子句（始终以 {@code WHERE u.deleted_at IS NULL} 开头，便于追加 AND）
      */
     private static String buildWhere(String keyword, String role, Integer status, List<Object> params) {
-        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        StringBuilder where = new StringBuilder(" WHERE u.deleted_at IS NULL");
         if (!TextUtil.isBlank(keyword)) {
             where.append(" AND (u.username LIKE ? OR u.nickname LIKE ?)");
             String pattern = TextUtil.likePattern(keyword);
@@ -233,5 +233,15 @@ public class UserDaoImpl implements UserDao {
             params.add(status);
         }
         return where.toString();
+    }
+
+    @Override
+    public void editAccount(Connection conn, Long id, String name, String nickname) {
+        JdbcHelper.update(conn,"UPDATE sys_user SET username=?, nickname=? WHERE id=? AND deleted_at IS NULL",name,nickname,id);
+    }
+
+    @Override
+    public boolean archive(Connection conn, Long id) {
+        return JdbcHelper.update(conn,"UPDATE sys_user SET status=0,deleted_at=NOW() WHERE id=? AND deleted_at IS NULL AND role='USER'",id)==1;
     }
 }

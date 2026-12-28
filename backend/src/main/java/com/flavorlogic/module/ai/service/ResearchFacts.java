@@ -9,6 +9,9 @@ import com.flavorlogic.module.knowledge.model.*;
 import com.flavorlogic.module.recipe.model.RecipeSnapshot;
 import com.flavorlogic.module.reference.*;
 import java.math.BigDecimal;
+import com.flavorlogic.module.recipe.model.Recipe;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -208,6 +211,19 @@ final class ResearchFacts {
         next="先核对英文品名、加工状态和规格，再与实际来料比较。";
     }
 
+    void ingredients() {
+        Services.ingredient().listEnabledIngredients().stream()
+            .filter(i -> q.contains(i.getName())).limit(3).forEach(i -> {
+                String profile = "甜 "+fmt(i.getSweet())+"、咸 "+fmt(i.getSalty())+"、酸 "+fmt(i.getSour())+
+                    "、苦 "+fmt(i.getBitter())+"、鲜 "+fmt(i.getUmami())+"、辣 "+fmt(i.getSpicy())+
+                    "、麻 "+fmt(i.getNumbing())+"、脂香 "+fmt(i.getFatAroma());
+                add("I"+i.getId(),i.getName()+" · "+i.getCategory(),
+                    i.getName()+"："+Objects.toString(i.getDescription(),"")+"。库内风味相对分为"+profile+
+                    "。数据来源："+Objects.toString(i.getDataSource(),"未注明")+"。",null);
+            });
+        if (!items.isEmpty()) next="用相同批量做对照试样，核对实际风味。相对分不能换算为营养含量。";
+    }
+
     void documents() {
         String key=TextUtil.truncate(q,160);
         for (EvidenceItem doc:Services.sourceDocument().search(key,3)) {
@@ -219,23 +235,109 @@ final class ResearchFacts {
 
     boolean personal() { return about("工作台|进度|我的|多少.*(配方|分析|试产)|待办|统计|几[个次份批]|最近|还没|待试产|待决策"); }
 
+    /** Never send a user's recipe contents, name or price to the model. */
+    boolean recipe(long uid, String previous) {
+        Recipe found=Services.recipe().mentioned(uid,q);
+        if (found==null && previous!=null && about("那|它|这个|这份|成本|多少钱|含量|用量|再减|还要|比例|配料呢|怎么调整"))
+            found=Services.recipe().mentioned(uid,previous);
+        if (found==null) {
+            if (!about("哪些配方|配方.*(列表|有哪些|有哪几|清单)|我的配方[？?]?$|列出.*配方|最近.*配方")) return false;
+            List<Recipe> rows=Services.recipe().recent(uid,8);
+            String names=rows.stream().limit(8).map(Recipe::getName).collect(Collectors.joining("、"));
+            add("LIST","我的配方库",rows.isEmpty()?"还没有配方。可在新建配方页带入教程样例。":"最近更新的配方有："+names+"。",null);
+            next="输入完整配方名，可查投料、成本或试算减糖比例。";
+            return true;
+        }
+        Recipe full=Services.recipe().detail(uid,found.getId());
+        RecipeSnapshot snap=Services.recipe().buildSnapshot(full);
+        String key="R"+found.getId(), title=found.getName()+" · V"+found.getVersionNo();
+        String prefix=found.getName()+"，每批 "+fmt(snap.getTotalAmount())+" g。";
+        next="在配方库打开该配方，发起分析后再改目标用量，保留原始配方。";
+        if (about("成本|单价|价格|多少钱|预算|花费|费用")) {
+            BatchMetrics b=snap.metrics;
+            add(key,title,prefix+(b.batchCost==null?"缺少单价："+String.join("、",b.missingPrice)+"，暂不能算完整成本。":
+                "原料成本 "+fmt(b.batchCost)+" 元，折合 "+fmt(b.costPerKg)+" 元/kg，不含加工和包装。"),null);
+        } else if (about("减脂|控脂|低脂|调整辣度|降辣|减辣|生成.*方案|生成.*配方|改良|优化配方") && !about("减糖|控糖|降糖")) {
+            if (about("排除|过敏|不要|不能用|不含|禁用|避免|无糖|无盐|%|％")) {
+                add(key,title,"这次调整包含额外限制。请打开配方生成，手动核对排除原料和目标比例，再检查每项候选用量。",null);
+                next="基准配方："+found.getName()+"。";
+                return true;
+            }
+            String goal=about("减脂|控脂|低脂")?"REDUCE_FAT":about("辣")?"ADJUST_STIMULATION":"GENERAL";
+            var candidate=Services.recipeCompose().compose(uid,found.getId(),goal,null,List.of());
+            String changes=candidate.getItems().stream()
+                    .filter(i -> Boolean.TRUE.equals(i.getAdded()) || Boolean.TRUE.equals(i.getChanged()))
+                    .map(i -> i.getIngredientName()+"调至 "+fmt(i.getAmount())+" "+i.getUnit()).collect(Collectors.joining("，"));
+            add(key,title,prefix+(changes.isEmpty()?"当前规则没有给出可执行的调整。":"配方引擎建议小试："+changes+"。")+
+                    String.join("。",candidate.getWarnings()),null);
+            next="候选方案未保存。请到配方生成页核对完整投料，比较调整前后的目标指标并试产。";
+        } else if (about("营养|热量|总糖|蛋白质|脂肪|碳水|含糖量|含钠")) {
+            List<String> lines=new ArrayList<>();
+            for (int i=0;i<FoodCatalog.FIELDS.size();i++) {
+                String label=FoodCatalog.LABELS.get(i), field=FoodCatalog.FIELDS.get(i);
+                if (!mentions(label)) continue;
+                BigDecimal value=snap.metrics.per100g.get(field);
+                lines.add(label+(value==null?"数据不全，覆盖 "+fmt(snap.metrics.coverage.get(field))+"%":fmt(value)+" "+unit(field)));
+            }
+            add(key,title,prefix+"按每 100 g 投料估算："+String.join("，",lines)+"。",null);
+        } else if (about("减糖|少糖|降糖|控糖|少放糖|糖.*(减|降|少)|减少.*糖")) {
+            BigDecimal sugar=mass(snap,"白砂糖"),water=mass(snap,"饮用水");
+            Matcher requested=Pattern.compile("([0-9]+(?:[.][0-9]+)?)\\s*[%％]").matcher(q);
+            boolean specified=requested.find();
+            BigDecimal pct=specified?new BigDecimal(requested.group(1)):new BigDecimal("10");
+            if (sugar.signum()==0 || water.signum()==0 || pct.signum()<=0 || pct.compareTo(new BigDecimal("100"))>0
+                    || about("减到|降到|减至|降至|减少?\\s*[0-9.]+\\s*(克|g)")) {
+                add(key,title,prefix+"等重补水试算要求含白砂糖和饮用水，请指定白砂糖用量减少的百分比（大于 0，最多 100%）。",null);
+            } else {
+                BigDecimal cut=sugar.multiply(pct).movePointLeft(2);
+                add(key,title,prefix+(specified?"按要求":"先以小试为例")+"减少白砂糖 "+fmt(pct)+"%：白砂糖从 "+fmt(sugar)+" g 调到 "+
+                    fmt(sugar.subtract(cut))+" g，饮用水从 "+fmt(water)+" g 调到 "+fmt(water.add(cut))+" g。其他用量不变。"
+                    +"这是投料试算，不代表总糖或甜味按相同比例下降。",null);
+                next="用原配方做对照，同温盲评甜度、酸感和厚度。试算未修改配方。";
+            }
+        } else {
+            String amounts=snap.getItems().stream().map(i->i.getIngredientName()+" "+fmt(i.getAmount())+" g").collect(Collectors.joining("、"));
+            add(key,title,prefix+amounts+"。",null);
+        }
+        return true;
+    }
+
+    private static BigDecimal mass(RecipeSnapshot snap,String name) {
+        return snap.getItems().stream().filter(i->name.equals(i.getIngredientName()))
+            .map(RecipeSnapshot.SnapshotItem::getAmount).reduce(BigDecimal.ZERO,BigDecimal::add);
+    }
+
     void help() {
-        if (about("怎么用|教程|入门|如何.*配方|新建|开始|操作|使用步骤|你好|你能|你是")) {
-            add("GUIDE","快速上手","新建配方，逐项填写原料重量和可选单价。保存后发起风味分析，修改目标投料，"
-                    +"查看差异与成本，再记录试产批号和结果。通过后可采纳为下一版，其他结果可另存再改。",null);
-            next="打开「使用教程」，可以一键带入柠檬饮示例。";
-        }
-        if (about("减糖|控糖|控脂|减脂|减钠|总糖|甜味|风味分|怎么算|成本|可信|依据|覆盖|置信")) {
-            add("METHOD","计算口径","风味分是按有效投料重量占比加权的相对值。甜味分不能代表总糖含量。"
-                    +"营养项按每 100 g 原始投料比较，缺值不估算。成本按投料净重乘原料单价求和，缺单价不判断预算。",null);
-        }
-        if (about("试产|下一版|采纳|批次")) {
-            add("TRIAL","试产决策","在分析结果中记录批次、结果与观察。仅最近一批通过且满足成本和原料条件才可采纳，"
-                    +"否则可另存为待改进配方。原始分析和历史批次保留。",null);
-        }
-        if (about("来源|采集|抓取|资料|证据|审核")) {
-            add("REVIEW","资料审核","管理员从数据中心提交许可来源或选择食品编号，采集结果进入待审。"
-                    +"资料审核通过才可检索。AI 仅从原文提取候选证据，修改风味属性还需要单独审核和应用。",null);
+        if (about("八维|8维|风味维度|风味.*哪些")) {
+            add("METHOD","八维风味","八维包括甜、咸、酸、苦、鲜、辣、麻和脂香。系统按有属性的原料重量占比加权，区域偏好会影响结果。分值用于对照配方，不等于营养含量。",null);
+            next="打开风味分析，只改一种原料，查看变化最大的维度。";
+        } else if (about("减糖|少糖|低糖|控糖|降糖|代糖|太甜|酸甜|太酸|甜味|sugar")) {
+            add("METHOD","甜酸平衡小试","饮料减糖时先固定果汁量，用等重水补足减少的白砂糖。与原样同温盲评，记录酸感、甜度和厚度。若酸感突出，下一轮单独微调酸源；若口感变薄，另做一组调整固形物。甜味分与总糖分开看。",null);
+            next="输入配方全名和比例，例如“经典柠檬饮减糖 30% 怎么调？”。";
+        } else if (about("减盐|低盐|太咸|减钠|低钠|提鲜|增鲜|鲜味")) {
+            add("METHOD","咸鲜平衡","先把食盐、酱油和复合调味料分开核对。做一组只减食盐的对照，再试一组增加香菇粉的样品，比较咸味、鲜味和余味。减盐量不能直接当成减钠量。",null);
+            next="到数据中心核对各原料的钠数据，缺值时先补规格。";
+        } else if (about("控脂|减脂|低脂|脂香|太辣|降辣|麻味|苦味|辣味|口感|风味补偿")) {
+            add("METHOD","风味调整","先保留原样做对照。油脂变化会同时影响厚度和香气释放；辣椒与花椒分别影响辣感与麻感。每轮只调整一个来源，固定批量和工艺，分别记录入口强度与后味。",null);
+            next="选择基准配方，在风味分析中对比两个方案。";
+        } else if (about("成本|单价|价格|多少钱|预算")) {
+            add("METHOD","成本核算","每项用量乘对应单位的原料价格后求和。缺少单价时只显示已知成本，不能判断是否超预算。",null);
+            next="输入配方全名加“成本多少”，或在右侧选择一份报告。";
+        } else if (about("试产|下一版|采纳|批次|打样")) {
+            add("TRIAL","试产决策","打开分析结果，记录批号、试产结果和观察。最近一批通过且满足成本和原料条件才可采纳为下一版，否则可另存为待改进配方。历史批次保留。",null);
+            next="先固定配方总重和工艺，准备原样与调整样。";
+        } else if (about("来源|采集|抓取|资料|证据|审核")) {
+            add("REVIEW","资料审核","管理员从数据中心提交许可来源或选择食品编号，采集结果进入待审。通过审核才可检索，风味属性还需要单独审核和应用。",null);
+            next="在数据中心检查资料来源和审核状态。";
+        } else if (about("生成配方|配方生成|生成.*配方|设计.*配方|推荐.*配方|做.*配方")) {
+            add("GUIDE","配方生成","在配方生成页选基准配方和研发目标，填写需要排除的原料和区域偏好，再生成候选方案。检查用量后导入风味分析，系统不会直接覆盖原配方。",null);
+            next="如果还没有基准配方，先从教程导入柠檬饮样例。";
+        } else if (about("风味分|可信|依据|覆盖|置信|风味分析|参考分|分析报告|分析结果")) {
+            add("METHOD","风味分析","将基准配方导入目标方案，调整投料后提交。系统对比八维风味，按偏差与规则给出建议。参考分反映输入和规则覆盖，不能当作试产成功概率。",null);
+            next="从右侧选择报告，追问具体维度的变化、成本和试产。";
+        } else if (about("怎么用|如何使用|教程|入门|如何.*配方|新建|开始|操作|使用步骤|你好|你能|你是|食之有理|有什么功能|研发助手|flavorlogic")) {
+            add("GUIDE","快速上手","我是食之有理食品研发助手，可以查配方投料、核算成本、试算减糖和解读风味报告。新建配方时录入原料重量与单价，保存后发起分析、修改目标用量，再记录试产结果。",null);
+            next="问“我的配方有哪些？”或选择右侧的分析报告。";
         }
     }
 

@@ -4,7 +4,7 @@ FL.view(function ($, FL) {
   FL.start({},function () {
     FL.layout({
       active:'assistant',title:'AI 研发助手',crumb:'研发工作区 / <strong>AI 研发助手</strong>',
-      subtitle:'选一份报告复盘，或查食材、工作进度和已审核的资料。每次回答都能展开查看依据。',
+      subtitle:'输入配方全名，查询投料、成本或试算减糖比例。也可以选一份报告，复盘风味和试产。',
       actions:'<a class="secondary-btn" href="../reference/reference.html">查食品数据</a>',
       content:'<div class="rd-chat-grid"><div id="aiWorkspace"></div><aside class="panel rd-context"><div class="panel-head"><h3>提问范围</h3></div>' +
         '<div class="panel-body"><div id="currentScope"></div><button class="rd-choice" type="button" id="generalScope">个人进度与资料</button>' +

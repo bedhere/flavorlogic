@@ -63,7 +63,13 @@ public class AdminUserServlet extends BaseServlet {
             // 第 0 段是目标用户编号，第 1 段是动作
             Long userId = longValue(pathSegment(request, 0));
             String action = pathSegment(request, 1);
-            if (userId == null || action == null) {
+            if (userId != null && action == null) {
+                AccountInput body = readBody(request, AccountInput.class);
+                User updated = Services.user().adminEdit(userId, body.username, body.nickname);
+                OperationLog.record(request,"编辑用户","用户#"+userId,"成功");
+                return updated;
+            }
+            if (userId == null || action == null || pathSegment(request,2)!=null) {
                 throw BizException.badRequest("请求路径应为 /api/admin/users/{id}/{role|status}");
             }
             JsonObject body = JsonUtil.readBodyAsObject(request);
@@ -83,26 +89,32 @@ public class AdminUserServlet extends BaseServlet {
         });
     }
 
-    /**
-     * 管理端不开放用户新增。
-     *
-     * @param request  HTTP 请求
-     * @param response HTTP 响应
-     */
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) {
-        methodNotAllowed(response);
+    public static final class AccountInput {
+        String username, nickname, password;
     }
 
-    /**
-     * 管理端不开放用户删除（账号只做禁用）。
-     *
-     * @param request  HTTP 请求
-     * @param response HTTP 响应
-     */
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) {
+        handle(request, response, () -> {
+            requireAdmin(request);
+            if (pathSegment(request,0)!=null) throw BizException.badRequest("无效的用户路径");
+            AccountInput body = readBody(request, AccountInput.class);
+            User created = Services.user().register(body.username, body.nickname, body.password, body.password);
+            OperationLog.record(request,"新增用户","用户#"+created.getId(),"成功");
+            return created;
+        });
+    }
+
     @Override
     protected void doDelete(HttpServletRequest request, HttpServletResponse response) {
-        methodNotAllowed(response);
+        handle(request, response, () -> {
+            User operator = requireAdmin(request);
+            Long id = pathId(request);
+            if (id==null || pathSegment(request,1)!=null) throw BizException.badRequest("缺少用户编号");
+            Services.user().adminDelete(operator.getId(),id);
+            OperationLog.record(request,"删除用户","用户#"+id,"已停用并保留历史数据");
+            return null;
+        });
     }
 
     /**

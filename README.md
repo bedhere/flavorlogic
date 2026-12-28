@@ -7,7 +7,8 @@
 | 你正在演示的功能 | 前端位置 | 后端位置（backend/src/main/java/com/flavorlogic/ 下） |
 |---|---|---|
 | 登录、注册、用户管理 | modules/auth；admin/user | module/user |
-| 配方列表、编辑、生成 | modules/recipe | module/recipe |
+| 配方列表、编辑、生成、跨用户管理 | modules/recipe、admin/recipe | module/recipe |
+| 食品研发助手 | modules/assistant、shared/components/fl-assistant.js | module/ai |
 | 风味分析、结果、历史、反馈 | modules/analysis；admin/analysis | module/analysis |
 | 食材维护、区域画像 | admin/ingredient；分析页面使用选项 | module/ingredient；module/region |
 | 研发文章 | modules/article；admin/article | module/article |
@@ -53,7 +54,7 @@ WAR：backend/target/flavorlogic.war。运行目录：.runtime/tomcat。首页�
 
 数据库配置模板：[db.properties.example](backend/src/main/resources/db.properties.example)。复制为同目录 db.properties 后填写本机信息，该文件被 Git 忽略。环境变量优先级见模板与 DBUtil。
 
-新数据库按 [数据库脚本说明](database/README.md) 初始化；已有数据库无需因为本次目录调整执行迁移。
+新数据库按 [数据库脚本说明](database/README.md) 初始化；已有研发工作台升级前请先备份，并在目标数据库执行 [账号归档迁移](database/migrations/005-user-archive.sql)。
 
 ```powershell
 & ./scripts/data/init-database.ps1

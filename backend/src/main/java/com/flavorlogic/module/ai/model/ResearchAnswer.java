@@ -14,4 +14,6 @@ public final class ResearchAnswer {
     public List<ResearchFact> sources=new ArrayList<>();
     public transient int promptTokens;
     public transient int completionTokens;
+
+    public List<String> suggestions = new ArrayList<>();
 }

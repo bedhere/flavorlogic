@@ -14,11 +14,14 @@
       (url ? '<a target="_blank" rel="noopener noreferrer" href="' + E(url) + '">打开资料来源 ↗</a>' : '') + '</div>';
   }
   function result(r) {
-    var mode = r.mode === 'MODEL' ? '本机 AI' : r.mode === 'LOCAL' ? '本地资料' : '依据不足';
+    var mode = r.mode === 'OUT_OF_SCOPE' ? '超出研发范围' : r.mode === 'SPECIALIST' ? '需要专业复核' : r.mode === 'MODEL' ? '本机 AI' : r.mode === 'LOCAL' ? '本地资料' : '依据不足';
     var sources = r.sources || [];
     return '<div class="rd-answer"><div class="rd-byline"><b>' + mode + '</b>' +
       '<span>' + E(r.notice) + '</span><span>' + (r.elapsedMs / 1000).toFixed(1) + ' 秒</span></div>' +
       '<p class="rd-body">' + E(r.answer) + '</p>' +
+      (r.suggestions && r.suggestions.length ? '<div class="rd-prompts">'+r.suggestions.map(function (q) {
+        return '<button type="button" class="rd-preset">'+E(q)+'</button>';
+      }).join('')+'</div>' : '') +
       (sources.length ? '<details' + (r.mode === 'MODEL' ? ' open' : '') + '><summary>查看依据 · ' + sources.length +
         '</summary>' + sources.map(source).join('') + '</details>' : '') +
       (r.nextStep ? '<p class="rd-next"><b>下一步</b>' + E(r.nextStep) + '</p>' : '') + '</div>';
@@ -27,7 +30,7 @@
     var opts = options || {}, $el = $(target);
     var questions = opts.taskId ? ['这次风味为什么变了？','原料成本在预算内吗？','每 100 克总糖变了多少？','下一步怎么试产？'] :
       opts.fdcId ? ['每 100 克的营养数据有哪些？','每 100 克有多少糖？','能量和蛋白质是多少？'] :
-      ['我的研发进度怎么样？','柠檬汁每 100 克含多少糖？','怎样开始使用？','试产通过后怎么做？'];
+      ['我的配方有哪些？','减糖后怎么保持口感？','八维风味分别是什么？','试产通过后怎么做？'];
     var query = FL.qs({taskId:opts.taskId,fdcId:opts.fdcId});
     var full = FL.ctx + '/modules/assistant/assistant.html' + query;
     $el.html('<section class="panel rd-assistant' + (opts.compact ? ' compact' : '') + '">' +
@@ -35,7 +38,7 @@
       '</h3>' + (opts.compact ? '<a class="link-btn" href="' + E(full) + '">打开问答 →</a>' :
         '<button type="button" class="link-btn clear-thread">清空对话</button>') + '</div>' +
       '<div class="panel-body"><div class="rd-byline"><span class="ai-status">正在确认本机模型…</span>' +
-      '<span>' + (opts.taskId ? '分析 #' + E(opts.taskId) : opts.fdcId ? 'FDC ' + E(opts.fdcId) : '个人进度、食材参考与审核资料') + '</span></div>' +
+      '<span>' + (opts.taskId ? '分析 #' + E(opts.taskId) : opts.fdcId ? 'FDC ' + E(opts.fdcId) : '配方试算、原料与试产复盘') + '</span></div>' +
       '<div class="rd-transcript" role="log" aria-live="polite"></div>' +
       '<div class="rd-prompts">' + questions.slice(0, opts.narrow ? 2 : 4).map(function (q) {
         return '<button type="button" class="rd-preset">' + E(q) + '</button>';
@@ -74,7 +77,7 @@
       var timer = setTimeout(function () { $turn.find('.rd-pending').text('服务器本机模型正在整理依据，请稍候…'); },1800);
       var payload = {question:question,previousQuestion:previous,taskId:opts.taskId || null,fdcId:opts.fdcId || null};
       FL.researchApi.ask(payload).then(function (r) {
-        if (r.mode !== 'NO_EVIDENCE') previous = question;
+        previous = r.suggestions && r.suggestions.length ? null : question;
         $turn.find('.rd-pending').replaceWith(result(r));
         view($turn[0]);
       })['catch'](function (err) {
@@ -86,7 +89,7 @@
     $input.on('keydown',function(e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.originalEvent.isComposing && e.which !== 229) {e.preventDefault(); ask();}
     });
-    $el.find('.rd-preset').on('click',function () { $input.val($(this).text()); ask(); });
+    $el.on('click','.rd-preset',function () { $input.val($(this).text()); ask(); });
     $el.find('.clear-thread').on('click',function () { previous=null; $thread.empty(); $input.val('').focus(); });
   }
   FL.assistant = {mount:mount,result:result,source:source,external:external};

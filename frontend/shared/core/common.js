@@ -292,6 +292,7 @@
 
   var ADMIN_NAV = [
     { key: 'admin-users', text: '用户管理', href: '/admin/user/users.html' },
+    { key: 'admin-recipes', text: '配方管理', href: '/admin/recipe/recipes.html' },
     { key: 'admin-articles', text: '文章管理', href: '/admin/article/articles.html' },
     { key: 'admin-knowledge', text: '来源审核', href: '/admin/knowledge/knowledge.html' },
     { key: 'admin-evidence', text: '证据与属性', href: '/admin/knowledge/evidence.html' },

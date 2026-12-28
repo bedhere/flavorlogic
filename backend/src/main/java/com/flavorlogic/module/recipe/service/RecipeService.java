@@ -98,4 +98,9 @@ public interface RecipeService {
      * @return 画像列表，按配方编号升序；单次最多返回 200 条
      */
     List<RecipeProfile> profiles(Long userId);
+
+    PageResult<Recipe> adminPage(String keyword, int page);
+    Long ownerOf(Long id);
+
+    Recipe mentioned(Long userId, String text);
 }

@@ -103,6 +103,46 @@ const sugar = ingredients.find(item => item.name === '白砂糖') || [...ingredi
 const flour = ingredients.find(item => item.name === '低筋面粉') || ingredients.find(item => item.id !== sugar.id && item.sweet !== sugar.sweet);
 assert.ok(sugar && flour);
 const items = [flour, sugar].map((ingredient, index) => ({ ingredientId: ingredient.id, ingredientName: ingredient.name, amount: index ? 100 : 200, unit: 'g', costPerUnit: 0 }));
+// Exercise both sides of the admin boundary against an isolated account.
+const member = client();
+const login = 'qa_' + suffix;
+const account = await admin('POST','/api/admin/users',{username:login,nickname:'账号回归',password});
+assert.equal(account.passwordHash, undefined);
+await admin('DELETE','/api/admin/users/'+adminId,null,403);
+await admin('PUT','/api/admin/users/'+account.id,{username:login,nickname:'配方回归'});
+assert.equal((await admin('GET','/api/admin/users?keyword='+login)).list[0].nickname,'配方回归');
+await member('POST','/api/auth/login',{username:login,password});
+await member('GET','/api/admin/recipes',null,403);
+await member('POST','/api/admin/users',{username:login},403);
+const drink = await member('POST','/api/recipes',{name:'试算柠檬饮',items:['饮用水','白砂糖'].map((name,i)=>({
+  ingredientName:name,ingredientId:ingredients.find(x=>x.name===name).id,amount:i?80:920,unit:'g',costPerUnit:0.001
+}))});
+const managed = '/api/admin/recipes/'+drink.id;
+const draft = await admin('GET',managed);
+assert.equal(draft.userId,account.id);
+assert.equal((await admin('GET','/api/admin/recipes?keyword='+login)).list[0].id,drink.id);
+await admin('PUT',managed,{...draft,userId:adminId,remark:'复核'});
+assert.equal((await member('GET','/api/recipes/'+drink.id)).remark,'复核');
+await user('GET','/api/recipes/'+drink.id,null,403);
+const question='试算柠檬饮减糖30%怎么调？';
+const calc=await member('POST','/api/ai/ask',{question});
+assert.match(calc.answer,/56 g/);
+assert.match(calc.answer,/944 g/);
+assert.match((await member('POST','/api/ai/ask',{question:'那成本呢？',previousQuestion:question})).answer,/1 元/);
+const ingredientAnswer=await member('POST','/api/ai/ask',{question:'白砂糖和食盐的风味有什么区别？'});
+assert.ok(ingredientAnswer.sources.some(x=>x.title.includes('食盐')));
+assert.ok((await member('POST','/api/ai/ask',{question:'试算柠檬饮优化配方'})).answer.includes('试算柠檬饮'));
+const reject=await member('POST','/api/ai/ask',{question:'明天天气如何？',previousQuestion:question});
+assert.equal(reject.mode,'OUT_OF_SCOPE');
+assert.ok(reject.suggestions.length>=3);
+assert.ok(!(await user('POST','/api/ai/ask',{question})).answer.includes('944 g'));
+await admin('DELETE',managed);
+await member('GET','/api/recipes/'+drink.id,null,404);
+await admin('DELETE','/api/admin/users/'+account.id);
+assert.equal((await admin('GET','/api/admin/users?keyword='+login)).total,0);
+await member('GET','/api/recipes',null,401);
+pass('User CRUD, cross-owner recipe management, session invalidation and scoped AI calculations');
+
 const created = await user('POST', '/api/recipes', { name: '结构迁移回归配方', productType: '烘焙', items });
 assert.ok(created.id > 0);
 assert.equal(Number(sql(`SELECT COUNT(*) FROM recipe_item WHERE recipe_id=${created.id}`)), 2);
